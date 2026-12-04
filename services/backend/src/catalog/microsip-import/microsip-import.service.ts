@@ -18,6 +18,7 @@ import {
   MicrosipCatalogImportResultDto,
 } from './dto/microsip-import.dto';
 import { MicrosipImportReceipt } from './microsip-import-receipt.entity';
+import { lockOrganization } from '../../database/lock-organization';
 
 type Counts = { created: number; updated: number; unchanged: number };
 const counts = (): Counts => ({ created: 0, updated: 0, unchanged: 0 });
@@ -88,7 +89,7 @@ export class MicrosipImportService {
       await runner.connect();
       await runner.startTransaction();
       // The organization lock serializes imports and folio allocation across workers.
-      await runner.query('SELECT pg_advisory_xact_lock(hashtext($1))', [orgId]);
+      await lockOrganization(runner.manager, orgId);
       const hash = createHash('sha256')
         .update(JSON.stringify(body))
         .digest('hex');

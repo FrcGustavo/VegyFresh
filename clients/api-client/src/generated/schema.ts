@@ -335,6 +335,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{id}/catalog/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Permanently delete selected organization catalog resources */
+        post: operations["OrganizationsController_deleteCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -368,6 +385,43 @@ export interface paths {
         head?: never;
         /** Update organization */
         patch: operations["OrganizationsController_update"];
+        trace?: never;
+    };
+    "/api/v1/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get all purchases */
+        get: operations["PurchaseController_findAll"];
+        put?: never;
+        /** Create a purchase and increase stock */
+        post: operations["PurchaseController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get purchase details by id */
+        get: operations["PurchaseController_find"];
+        put?: never;
+        post?: never;
+        /** Delete a purchase and reverse stock */
+        delete: operations["PurchaseController_remove"];
+        options?: never;
+        head?: never;
+        /** Update a purchase and adjust stock */
+        patch: operations["PurchaseController_update"];
         trace?: never;
     };
     "/api/v1/auth/me": {
@@ -439,43 +493,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v1/purchases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get all purchases */
-        get: operations["PurchaseController_findAll"];
-        put?: never;
-        /** Create a purchase and increase stock */
-        post: operations["PurchaseController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/purchases/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get purchase details by id */
-        get: operations["PurchaseController_find"];
-        put?: never;
-        post?: never;
-        /** Delete a purchase and reverse stock */
-        delete: operations["PurchaseController_remove"];
-        options?: never;
-        head?: never;
-        /** Update a purchase and adjust stock */
-        patch: operations["PurchaseController_update"];
         trace?: never;
     };
     "/api/v1/portal/auth/me": {
@@ -868,6 +885,10 @@ export interface components {
             prices: components["schemas"]["MicrosipPriceDto"][];
             clients: components["schemas"]["MicrosipClientDto"][];
         };
+        DeleteCatalogDto: {
+            resources: ("clients" | "suppliers" | "products" | "priceLists" | "orders" | "purchases")[];
+            organizationName: string;
+        };
         CreateOrganizationDto: {
             /** @example Vegy Fresh Monterrey */
             name: string;
@@ -972,17 +993,6 @@ export interface components {
              */
             purchase_folio_prefix?: Record<string, never> | null;
         };
-        CreateInventoryAdjustmentDto: {
-            /** @example 550e8400-e29b-41d4-a716-446655440000 */
-            product_id: string;
-            /**
-             * @description Signed quantity delta. Positive increases stock, negative reduces.
-             * @example -1.25
-             */
-            quantity: number;
-            /** @example Ajuste por merma */
-            reason?: Record<string, never> | null;
-        };
         CreatePurchaseItemDto: {
             /** @example 550e8400-e29b-41d4-a716-446655440000 */
             product_id: string;
@@ -1014,6 +1024,17 @@ export interface components {
             /** @example Compra semanal de frutas */
             notes?: Record<string, never> | null;
             items?: components["schemas"]["CreatePurchaseItemDto"][];
+        };
+        CreateInventoryAdjustmentDto: {
+            /** @example 550e8400-e29b-41d4-a716-446655440000 */
+            product_id: string;
+            /**
+             * @description Signed quantity delta. Positive increases stock, negative reduces.
+             * @example -1.25
+             */
+            quantity: number;
+            /** @example Ajuste por merma */
+            reason?: Record<string, never> | null;
         };
         PortalProductResponseDto: {
             id: string;
@@ -2883,6 +2904,59 @@ export interface operations {
             };
         };
     };
+    OrganizationsController_deleteCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteCatalogDto"];
+            };
+        };
+        responses: {
+            /** @description Selected resources deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid selection, name or stock */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Insufficient organization permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organization not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Related records prevent deletion or concurrent write conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     OrganizationsController_create: {
         parameters: {
             query?: never;
@@ -2982,153 +3056,6 @@ export interface operations {
             };
             /** @description Organization not found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AuthController_me: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authenticated user context */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid OIDC user access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Valid token without a linked admin identity */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    InventoryController_findInventory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current inventory snapshot */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Unauthorized - missing or invalid token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden - insufficient permissions */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    InventoryController_findInventoryMovements: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Inventory movement history */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Unauthorized - missing or invalid token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden - insufficient permissions */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    InventoryController_createAdjustment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateInventoryAdjustmentDto"];
-            };
-        };
-        responses: {
-            /** @description Inventory adjustment created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Unauthorized - missing or invalid token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden - insufficient permissions */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3356,6 +3283,153 @@ export interface operations {
             };
             /** @description Purchase not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authenticated user context */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid OIDC user access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Valid token without a linked admin identity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_findInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current inventory snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unauthorized - missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_findInventoryMovements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inventory movement history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unauthorized - missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_createAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInventoryAdjustmentDto"];
+            };
+        };
+        responses: {
+            /** @description Inventory adjustment created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unauthorized - missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - insufficient permissions */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

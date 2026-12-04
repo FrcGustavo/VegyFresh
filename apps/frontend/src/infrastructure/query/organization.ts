@@ -1,5 +1,15 @@
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { organizationsApi } from "../api/resources";
+import { inventoryQueryOptions } from "./inventory";
+import { purchasesQueryOptions } from "./purchases";
+import {
+  clientsQueryOptions,
+  ordersQueryOptions,
+  priceListsQueryOptions,
+  productPricesQueryOptions,
+  productsQueryOptions,
+  suppliersQueryOptions,
+} from "./resources";
 
 export const organizationsQueryOptions = {
   keys: {
@@ -37,5 +47,31 @@ export const organizationsMutationOptions = {
         queryClient.invalidateQueries({
           queryKey: organizationsQueryOptions.keys.detail(id),
         }),
+    }),
+  deleteCatalog: (queryClient: QueryClient) =>
+    mutationOptions({
+      mutationKey: ["organizations", "deleteCatalog"],
+      mutationFn: ({
+        id,
+        input,
+      }: {
+        id: string;
+        input: Parameters<typeof organizationsApi.deleteCatalog>[1];
+      }) => organizationsApi.deleteCatalog(id, input),
+      onSuccess: () =>
+        Promise.all(
+          [
+            clientsQueryOptions,
+            suppliersQueryOptions,
+            productsQueryOptions,
+            priceListsQueryOptions,
+            productPricesQueryOptions,
+            ordersQueryOptions,
+            purchasesQueryOptions,
+            inventoryQueryOptions,
+          ].map(({ keys }) =>
+            queryClient.invalidateQueries({ queryKey: keys.all }),
+          ),
+        ),
     }),
 };

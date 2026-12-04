@@ -7,15 +7,26 @@ import {
   Patch,
   Param,
   UsePipes,
+  HttpCode,
+  ParseUUIDPipe,
+  NotFoundException,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { OrganizationsService } from './organizations.service';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
-// import { Roles } from '../auth/decorators/roles.decorator';
-// import { Permissions } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Permissions } from '../auth/decorators/permissions.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import { DeleteCatalogDto } from './dto/delete-catalog.dto';
+import { OrganizationCatalogService } from './organization-catalog.service';
 
 @ApiTags('organizations')
 @Controller('organizations')
@@ -29,7 +40,42 @@ import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
   }),
 )
 export class OrganizationsController {
-  constructor(private readonly organizationsService: OrganizationsService) {}
+  constructor(
+    private readonly organizationsService: OrganizationsService,
+    private readonly catalog: OrganizationCatalogService,
+  ) {}
+
+  @Post(':id/catalog/purge')
+  @HttpCode(204)
+  @Roles('owner', 'admin')
+  @Permissions('organization:manage')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Permanently delete selected organization catalog resources',
+  })
+  @ApiParam({ name: 'id', description: 'Organization ID' })
+  @ApiResponse({ status: 204, description: 'Selected resources deleted' })
+  @ApiResponse({ status: 400, description: 'Invalid selection, name or stock' })
+  @ApiResponse({
+    status: 403,
+    description: 'Insufficient organization permissions',
+  })
+  @ApiResponse({ status: 404, description: 'Organization not found' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Related records prevent deletion or concurrent write conflict',
+  })
+  deleteCatalog(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: DeleteCatalogDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    if (id !== user.org_id) {
+      throw new NotFoundException('No se encontró la organización.');
+    }
+    return this.catalog.deleteCatalog(user.org_id, user.sub, input);
+  }
 
   @Post()
   @ApiResponse({

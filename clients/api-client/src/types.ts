@@ -30,6 +30,7 @@ export type CreateProductPriceInput = Schema<"CreateProductPriceDto">;
 export type UpdateProductPriceInput = Schema<"UpdateProductPriceDto">;
 export type CreateOrganizationInput = Schema<"CreateOrganizationDto">;
 export type UpdateOrganizationInput = Schema<"UpdateOrganizationDto">;
+export type DeleteCatalogInput = Schema<"DeleteCatalogDto">;
 export type CreateInventoryAdjustmentInput =
   Schema<"CreateInventoryAdjustmentDto">;
 export type CreatePurchaseInput = Schema<"CreatePurchaseDto">;

@@ -13,6 +13,7 @@ describe('OrganizationsController', () => {
   beforeEach(() => {
     controller = new OrganizationsController(
       serviceMock as unknown as OrganizationsService,
+      { deleteCatalog: jest.fn() } as never,
     );
     jest.clearAllMocks();
   });

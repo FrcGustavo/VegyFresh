@@ -12,6 +12,7 @@ import {
   InventoryMovementType,
 } from './entities/inventory-movement.entity';
 import { CreateInventoryAdjustmentDto } from './dto/create-inventory-adjustment.dto';
+import { lockOrganization } from '../database/lock-organization';
 
 @Injectable()
 export class InventoryService {
@@ -53,6 +54,7 @@ export class InventoryService {
     const movementId =
       await this.inventoryMovementsRepository.manager.transaction(
         async (manager) => {
+          await lockOrganization(manager, organizationId);
           const productsRepository = manager.getRepository(Product);
           const usersRepository = manager.getRepository(User);
           const movementsRepository = manager.getRepository(InventoryMovement);

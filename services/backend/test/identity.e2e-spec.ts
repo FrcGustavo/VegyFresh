@@ -9,10 +9,20 @@ import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { parseMicrosipImport } from '../src/catalog/microsip-import/microsip-import.middleware';
+import { PriceList } from '../src/catalog/price-lists/entities/price-list.entity';
+import { ProductPrice } from '../src/catalog/product-prices/entities/product-price.entity';
+import { Product } from '../src/catalog/products/entities/product.entity';
 import { Client } from '../src/clients/entities/client.entity';
 import { ExternalIdentity } from '../src/identity/entities/external-identity.entity';
 import { Organization } from '../src/organizations/entities/organization.entity';
+import { CatalogResource } from '../src/organizations/dto/delete-catalog.dto';
+import { Order, OrderOrigin } from '../src/orders/entities/order.entity';
+import { OrderItem } from '../src/orders/entities/order-item.entity';
+import { InventoryMovement } from '../src/inventory/entities/inventory-movement.entity';
+import { Purchase } from '../src/purchase/entities/purchase.entity';
+import { PurchaseService } from '../src/purchase/purchase.service';
 import { Role } from '../src/roles/entities/role.entity';
+import { Supplier } from '../src/suppliers/entities/supplier.entity';
 import { User } from '../src/users/entities/user.entity';
 
 const issuer = 'https://identity.e2e.test/';
@@ -384,6 +394,145 @@ describeIntegration('OIDC identity and tenant e2e', () => {
     } finally {
       role.permissions = previousPermissions;
       await roleRepository.save(role);
+    }
+  });
+
+  it('purges only selected resources in the caller organization and rolls back dependency conflicts', async () => {
+    const scope = { organization_id: orgA.id };
+    const path = (id: string) => `/api/v1/organizations/${id}/catalog/purge`;
+    const token = createAccessToken(
+      subjectA,
+      adminClientId,
+      'openid vegyfresh-api',
+    );
+    const purge = (
+      resources: CatalogResource[],
+      organizationName = orgA.name,
+      id = orgA.id,
+    ) =>
+      request(app.getHttpServer())
+        .post(path(id))
+        .set('Authorization', `Bearer ${token}`)
+        .send({ resources, organizationName });
+    await purge([CatalogResource.Clients]).expect(403);
+    const owner = await dataSource
+      .getRepository(Role)
+      .findOneByOrFail({ name: 'owner' });
+    await dataSource.manager.update(User, userA.id, { role_id: owner.id });
+
+    try {
+      await purge([CatalogResource.Clients], orgB.name, orgB.id).expect(404);
+      await purge([], orgA.name).expect(400);
+      await purge([CatalogResource.Clients], orgA.name.toLowerCase()).expect(
+        400,
+      );
+      await dataSource.manager.update(Organization, orgA.id, {
+        purchase_folio_prefix: 'C',
+      });
+      const supplier = await dataSource.manager.save(Supplier, {
+        ...scope,
+        folio: 'S-1',
+        name: 'Proveedor',
+      });
+      const list = await dataSource.manager.save(PriceList, {
+        ...scope,
+        folio: 'LP-1',
+        name: 'Mayoreo',
+      });
+      const client = await dataSource.manager.save(Client, {
+        ...scope,
+        folio: 'C-1',
+        name: 'Cliente',
+        phone_number: '5550000',
+        price_list_id: list.id,
+      });
+      const product = await dataSource.manager.save(Product, {
+        ...scope,
+        folio: 'P-1',
+        name: 'Tomate',
+        supplier_id: supplier.id,
+        stock: 10,
+      });
+      await dataSource.manager.save(ProductPrice, {
+        ...scope,
+        product_id: product.id,
+        price_list_id: list.id,
+        price: 20,
+      });
+      const order = await dataSource.manager.save(Order, {
+        ...scope,
+        folio: 'O-1',
+        client_id: client.id,
+        user_id: userA.id,
+        total_amount: 20,
+        origin: OrderOrigin.ADMIN,
+      });
+      await dataSource.manager.insert(OrderItem, {
+        order_id: order.id,
+        product_id: product.id,
+        quantity: 1,
+        unit_price: 20,
+        subtotal: 20,
+      });
+      const purchases = app.get(PurchaseService);
+      const purchaseInput = {
+        supplier_id: supplier.id,
+        items: [{ product_id: product.id, quantity: 4, unit_cost: 15 }],
+      };
+      await purchases.create(purchaseInput, orgA.id, userA.id);
+      await purchases.create(purchaseInput, orgA.id, userA.id);
+      await purge([CatalogResource.Orders, CatalogResource.Products]).expect(
+        409,
+      );
+      expect(await dataSource.manager.countBy(Order, scope)).toBe(1);
+      expect(await dataSource.manager.countBy(ProductPrice, scope)).toBe(1);
+      expect(await dataSource.manager.countBy(InventoryMovement, scope)).toBe(
+        2,
+      );
+
+      await purge([CatalogResource.Purchases]).expect(204);
+      const savedProduct = await dataSource.manager.findOneByOrFail(Product, {
+        id: product.id,
+      });
+      expect(Number(savedProduct.stock)).toBe(10);
+      expect(await dataSource.manager.countBy(Order, scope)).toBe(1);
+      await purchases.create(purchaseInput, orgA.id, userA.id);
+
+      await purge(Object.values(CatalogResource)).expect(204);
+      for (const entity of [
+        Order,
+        Purchase,
+        Client,
+        Product,
+        PriceList,
+        Supplier,
+        ProductPrice,
+        InventoryMovement,
+      ]) {
+        expect(await dataSource.manager.countBy(entity, scope)).toBe(0);
+      }
+      expect(
+        await dataSource.manager.existsBy(Client, { id: portalClient.id }),
+      ).toBe(true);
+      expect(await dataSource.manager.existsBy(User, { id: userA.id })).toBe(
+        true,
+      );
+      expect(
+        await dataSource.manager.existsBy(Organization, { id: orgA.id }),
+      ).toBe(true);
+    } finally {
+      for (const entity of [
+        Order,
+        Purchase,
+        Client,
+        InventoryMovement,
+        Product,
+        PriceList,
+        Supplier,
+      ]) {
+        await dataSource.manager.delete(entity, scope);
+      }
+      await dataSource.manager.update(User, userA.id, { role_id: role.id });
     }
   });
 
