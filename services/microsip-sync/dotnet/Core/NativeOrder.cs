@@ -4,12 +4,15 @@ namespace Microsip.Sync;
 public sealed record NativeCustomer(int CustomerId, int AddressId = 0);
 public sealed record NativeProduct(int ArticleId, string Unit);
 public sealed record NativeConfig(string DllPath, string Company, string Branch, string Warehouse, int WarehouseId,
-    Dictionary<string, NativeCustomer> Customers, Dictionary<string, NativeProduct> Products, bool CatalogMappingsVerified = false)
+    Dictionary<string, NativeCustomer> Customers, Dictionary<string, NativeProduct> Products, bool CatalogMappingsVerified = false,
+    string OrderFolioSeries = "")
 {
     public void Validate(DestinationOrder order)
     {
         Simulator.Check(order);
         if (!CatalogMappingsVerified) throw new MappingException("Local catalog mappings must be verified against the test company");
+        if (OrderFolioSeries is null || OrderFolioSeries.Length > 3 || OrderFolioSeries.Any(c => c is < 'A' or > 'Z'))
+            throw new MappingException("Order folio series must be empty or contain one to three uppercase ASCII letters");
         if (Company != order.Company || Branch != order.Branch || Warehouse != order.Warehouse || WarehouseId <= 0) throw new MappingException("Native destination mapping missing");
         if (!Customers.TryGetValue(order.CustomerKey, out var customer) || customer.CustomerId <= 0 || customer.AddressId < 0) throw new MappingException("Native customer ID missing");
         foreach (var line in order.Lines)
@@ -89,19 +92,20 @@ public sealed class NativeOrder(INativeApi api)
                 var customer = config.Customers[order.CustomerKey];
                 writing = true; // Even header failure can leave native state needing an abort.
                 operation = NativeOperation.NuevoPedido;
-                CheckStatus(api.NewOrder(DateTime.Today.ToString("d/M/yyyy", CultureInfo.InvariantCulture), "", customer.CustomerId,
+                CheckStatus(api.NewOrder(DateTime.Today.ToString("d/M/yyyy", CultureInfo.InvariantCulture), config.OrderFolioSeries, customer.CustomerId,
                     customer.AddressId, config.WarehouseId, "", "P", 0, "", order.ExternalId, 0, 0, 0, 0, -1));
                 operation = NativeOperation.RenglonPedido;
                 foreach (var line in order.Lines)
                     CheckStatus(api.Line(config.Products[line.ProductKey].ArticleId, (double)line.Quantity, -1, -1, ""));
-                operation = NativeOperation.AplicaPedido;
-                CheckStatus(api.Apply());
-                writing = false;
-                applied = true;
+                // GetDoctoVeId is only available while the sales document is in progress.
                 operation = NativeOperation.GetDoctoVeId;
                 var id = 0;
                 CheckStatus(api.DocumentId(ref id));
                 if (id <= 0) throw new InvalidDataException("Missing native document ID");
+                operation = NativeOperation.AplicaPedido;
+                CheckStatus(api.Apply());
+                writing = false;
+                applied = true;
                 documentId = id;
             }
         }
