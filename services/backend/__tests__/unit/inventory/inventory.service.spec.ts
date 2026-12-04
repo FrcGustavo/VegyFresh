@@ -7,6 +7,7 @@ import { InventoryService } from 'src/inventory/inventory.service';
 import type { DeepPartial } from 'typeorm';
 
 type TransactionManager = {
+  query: () => unknown;
   getRepository: (entity: { name?: string }) => unknown;
 };
 
@@ -42,6 +43,7 @@ describe('InventoryService', () => {
             callback: (manager: TransactionManager) => Promise<Result>,
           ): Promise<Result> =>
             callback({
+              query: jest.fn(),
               getRepository: jest.fn((entity: { name?: string }): unknown => {
                 if (entity?.name === 'Product') return productsRepository;
                 if (entity?.name === 'User') return usersRepository;

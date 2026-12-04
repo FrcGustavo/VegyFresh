@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { Product } from '../catalog/products/entities/product.entity';
 import { User } from '../users/entities/user.entity';
@@ -17,6 +17,7 @@ import {
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { UpdatePurchaseDto } from './dto/update-purchase.dto';
 import { FoliosService } from '../folios/folios.service';
+import { lockOrganization } from '../database/lock-organization';
 
 type PurchaseItemPayload = {
   product: Product;
@@ -58,6 +59,7 @@ export class PurchaseService {
   ) {
     const purchaseId = await this.purchasesRepository.manager.transaction(
       async (manager) => {
+        await lockOrganization(manager, organizationId);
         const purchasesRepository = manager.getRepository(Purchase);
         const purchaseItemsRepository = manager.getRepository(PurchaseItem);
         const suppliersRepository = manager.getRepository(Supplier);
@@ -130,6 +132,7 @@ export class PurchaseService {
   ) {
     const purchaseId = await this.purchasesRepository.manager.transaction(
       async (manager) => {
+        await lockOrganization(manager, organizationId);
         const purchasesRepository = manager.getRepository(Purchase);
         const purchaseItemsRepository = manager.getRepository(PurchaseItem);
         const suppliersRepository = manager.getRepository(Supplier);
@@ -213,31 +216,55 @@ export class PurchaseService {
 
   async remove(id: string, organizationId: string, userId: string) {
     await this.purchasesRepository.manager.transaction(async (manager) => {
-      const purchasesRepository = manager.getRepository(Purchase);
-      const productsRepository = manager.getRepository(Product);
-      const usersRepository = manager.getRepository(User);
-      const inventoryMovementsRepository =
-        manager.getRepository(InventoryMovement);
-
-      const purchase = await this.findPurchaseOrFail(
-        id,
-        organizationId,
-        purchasesRepository,
-      );
-      const user = await this.getUser(userId, organizationId, usersRepository);
-
-      await this.reversePurchaseItemsStock(
-        purchase,
-        organizationId,
-        user,
-        `Compra eliminada: ${purchase.folio}`,
-        productsRepository,
-        inventoryMovementsRepository,
-      );
-      await purchasesRepository.remove(purchase);
+      await lockOrganization(manager, organizationId);
+      await this.removePurchase(id, organizationId, userId, manager);
     });
 
     return { id, deleted: true };
+  }
+
+  async removeForOrganization(
+    organizationId: string,
+    userId: string,
+    manager: EntityManager,
+  ) {
+    const purchases = await manager.find(Purchase, {
+      where: { organization_id: organizationId },
+      select: { id: true },
+      order: { id: 'ASC' },
+    });
+    for (const { id } of purchases) {
+      await this.removePurchase(id, organizationId, userId, manager);
+    }
+  }
+
+  private async removePurchase(
+    id: string,
+    organizationId: string,
+    userId: string,
+    manager: EntityManager,
+  ) {
+    const purchasesRepository = manager.getRepository(Purchase);
+    const purchase = await this.findPurchaseOrFail(
+      id,
+      organizationId,
+      purchasesRepository,
+    );
+    const user = await this.getUser(
+      userId,
+      organizationId,
+      manager.getRepository(User),
+    );
+
+    await this.reversePurchaseItemsStock(
+      purchase,
+      organizationId,
+      user,
+      `Compra eliminada: ${purchase.folio}`,
+      manager.getRepository(Product),
+      manager.getRepository(InventoryMovement),
+    );
+    await purchasesRepository.remove(purchase);
   }
 
   async findOne(id: string, organizationId: string) {

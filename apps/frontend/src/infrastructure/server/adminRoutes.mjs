@@ -26,6 +26,7 @@ export const adminRoutes = Object.freeze({
   [`${prefix}/roles`]: operations("get", "post"),
   [`${prefix}/organizations`]: operations("post"),
   [`${prefix}/organizations/{id}`]: operations("get", "patch"),
+  [`${prefix}/organizations/{id}/catalog/purge`]: operations("post"),
   [`${prefix}/inventory`]: operations("get"),
   [`${prefix}/inventory/movements`]: operations("get"),
   [`${prefix}/inventory/adjustments`]: operations("post"),

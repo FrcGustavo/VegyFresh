@@ -203,6 +203,7 @@ function createHarness(store: DataStore) {
   };
 
   const manager = {
+    query: jest.fn(),
     getRepository: jest.fn((entity: unknown) => repositories.get(entity)),
   };
 

@@ -16,6 +16,7 @@ import type {
   CreateSupplierInput,
   CreateUserInput,
   CreateWhatsappInput,
+  DeleteCatalogInput,
   InventoryMovement,
   Order,
   OrderListQuery,
@@ -209,6 +210,12 @@ export function createApiClient({ request }: { request: ApiRequest }) {
             body: JSON.stringify(input),
           }),
         ),
+      deleteCatalog: async (id: string, input: DeleteCatalogInput) => {
+        await request(`/organizations/${encodeURIComponent(id)}/catalog/purge`, {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+      },
     },
     inventory: {
       get: (options?: RequestInit) =>

@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import BusinessRoundedIcon from "@mui/icons-material/BusinessRounded";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
 import {
   Alert,
   Box,
+  Button,
   CircularProgress,
   List,
   ListItemButton,
@@ -14,6 +16,7 @@ import {
 } from "@mui/material";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useOrganizationEditor } from "@/infrastructure/organization/useOrganizationEditor";
+import { canAccessOrganizationResource } from "@/domain/auth/authorization";
 import { useAuth } from "../../../auth/useAuth";
 import {
   OrganizationForm,
@@ -24,6 +27,7 @@ import {
   EMPTY_ORGANIZATION_FORM,
   organizationToFormData,
 } from "../../organizations/components/OrganizationForm.utils";
+import { DeleteCatalogDialog } from "./DeleteCatalogDialog";
 
 const ORGANIZATION_MENU: Array<{
   key: OrganizationFormSection;
@@ -37,7 +41,7 @@ const ORGANIZATION_MENU: Array<{
 export default function OrganizationPage() {
   const navigate = useNavigate();
   const router = useRouter();
-  const { organization, refreshSession } = useAuth();
+  const { organization, refreshSession, role } = useAuth();
   const organizationId = organization?.id ?? "";
 
   const [activeSection, setActiveSection] =
@@ -47,10 +51,12 @@ export default function OrganizationPage() {
   );
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [deleteCatalogFor, setDeleteCatalogFor] = useState<string | null>(null);
   const {
     detail: organizationQuery,
     create: createMutation,
     update: updateMutation,
+    deleteCatalog,
   } = useOrganizationEditor(organizationId);
 
   useEffect(() => {
@@ -62,6 +68,10 @@ export default function OrganizationPage() {
   }, [organizationQuery.data]);
 
   const displayedError = error || organizationQuery.error?.message || "";
+  const savedOrganization = organizationQuery.data;
+  const canDeleteCatalog =
+    savedOrganization?.id === organizationId &&
+    canAccessOrganizationResource(role);
 
   const handleChange = (name: keyof OrganizationFormData, value: string) => {
     setFormData((current) => ({
@@ -178,6 +188,22 @@ export default function OrganizationPage() {
               );
             })}
           </List>
+          {canDeleteCatalog && (
+            <Box sx={{ p: 1 }}>
+              <Button
+                fullWidth
+                color="error"
+                startIcon={<DeleteOutlineRoundedIcon />}
+                onClick={() => {
+                  deleteCatalog.reset();
+                  setDeleteCatalogFor(organizationId);
+                  setSuccess("");
+                }}
+              >
+                Eliminar catálogo
+              </Button>
+            </Box>
+          )}
         </Paper>
 
         <Paper sx={{ p: 3 }}>
@@ -208,6 +234,28 @@ export default function OrganizationPage() {
           />
         </Paper>
       </Box>
+      {canDeleteCatalog &&
+        savedOrganization &&
+        deleteCatalogFor === organizationId && (
+          <DeleteCatalogDialog
+            key={organizationId}
+            organizationName={savedOrganization.name}
+            isPending={deleteCatalog.isPending}
+            error={deleteCatalog.error?.message}
+            onClose={() => setDeleteCatalogFor(null)}
+            onConfirm={(input) =>
+              deleteCatalog.mutate(
+                { id: organizationId, input },
+                {
+                  onSuccess: () => {
+                    setDeleteCatalogFor(null);
+                    setSuccess("Se eliminaron los recursos seleccionados.");
+                  },
+                },
+              )
+            }
+          />
+        )}
     </Box>
   );
 }

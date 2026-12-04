@@ -9,5 +9,8 @@ export function useOrganizationEditor(id: string) {
   });
   const create = useMutation(organizationsMutationOptions.create(client));
   const update = useMutation(organizationsMutationOptions.update(client));
-  return { detail, create, update };
+  const deleteCatalog = useMutation(
+    organizationsMutationOptions.deleteCatalog(client),
+  );
+  return { detail, create, update, deleteCatalog };
 }
