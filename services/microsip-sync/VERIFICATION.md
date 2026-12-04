@@ -42,11 +42,27 @@ Ventas del paquete API 2026 disponible localmente. No se distribuyen la DLL ni
 credenciales. Microsoft.Data.Sqlite 10.0.12 y SQLitePCLRaw.bundle_e_sqlite3 3.0.5
 se restauraron sin advertencias de vulnerabilidad; no se deshabilitó la auditoría.
 
-## Pendiente en Windows y empresa de prueba
+## Verificación en Windows del 1 de diciembre de 2026
 
-- Comportamiento del tiempo límite del worker cuando Windows bloquea la entrada
-  estándar o deja abiertos los canales de salida.
-- Carga de DLL/dependencias, conexión, versión compatible y licencia.
+- En Windows 11 ARM64 bajo Parallels, `Microsip.Diagnostic.exe` x86 cargó la DLL
+  oficial de la API 2026. La inspección nativa confirmó las 15 funciones usadas
+  por el diagnóstico y el puente. La instalación tenía Ventas 7.22.2.0 y
+  Firebird 5.0.3.
+- El sincronizador publicado para Windows leyó un pedido de una API HTTP local
+  de prueba. El simulador registró el pedido y omitió el mismo pedido en el
+  segundo ciclo. Con el puente real, Firebird rechazó la autenticación ficticia
+  (`DBConnect` código 4) y el sincronizador guardó el motivo en el historial.
+- Un proceso de prueba quedó bloqueado durante la aplicación simulada. El
+  sincronizador lo terminó, dejó el pedido en revisión en 27,7 segundos desde
+  el inicio del ciclo y omitió el pedido en el ciclo siguiente.
+- `make check` pasó las 54 pruebas. `make publish-windows` generó los
+  ejecutables x86. La verificación usó datos ficticios y ninguna empresa real.
+
+## Pendiente en una empresa de prueba
+
+- Comportamiento con la DLL real si se bloquea la entrada estándar o quedan
+  abiertos los canales de salida.
+- Conexión autorizada, compatibilidad con los metadatos de la empresa y licencia.
 - Correspondencias de clientes, folios, IDs, unidad de venta, almacén y sucursal.
 - Validaciones comerciales, stock, precios, descuentos e impuestos reales.
 - Obtención fiable de folio y búsqueda por referencia después de interrupciones.

@@ -252,8 +252,19 @@ await Test("native arguments, price policies, apply and cleanup", () =>
     var c = C(); var p = Engine.Map(Order(c), c); var n = NativeConfig(p); var fake = new FakeNative();
     var result = new NativeOrder(fake).Execute(new("create", p), n, "db", "u", "p");
     Assert(!result.Ok && result.Stage == "applied-folio-unverified" && result.DocumentId == 42);
-    Assert(string.Join(",", fake.Calls) == "errors,sales-errors,newdb,newtrn,connect,setdb,header,line,apply,id,disconnect,free");
-    Assert(fake.HeaderDescription == p.ExternalId && fake.ParameterList == -1 && fake.Price == -1 && fake.Discount == -1 && fake.CustomerId == 101 && fake.ArticleId == 202 && fake.WarehouseId == 303);
+    Assert(string.Join(",", fake.Calls) == "errors,sales-errors,newdb,newtrn,connect,setdb,header,line,id,apply,disconnect,free");
+    Assert(fake.HeaderFolio == "" && fake.HeaderDescription == p.ExternalId && fake.ParameterList == -1 && fake.Price == -1 && fake.Discount == -1 && fake.CustomerId == 101 && fake.ArticleId == 202 && fake.WarehouseId == 303);
+    return Task.CompletedTask;
+});
+await Test("configured native folio series requests the next folio and rejects invalid series", () =>
+{
+    var c = C(); var order = Engine.Map(Order(c), c); var config = NativeConfig(order); var fake = new FakeNative();
+    var legacyConfig = Json.Decode<NativeConfig>(Json.Encode(config).Replace(",\"orderFolioSeries\":\"\"", ""));
+    Assert(legacyConfig.OrderFolioSeries == "");
+    new NativeOrder(fake).Execute(new("create", order), config with { OrderFolioSeries = "PED" }, "db", "u", "p");
+    Assert(fake.HeaderFolio == "PED");
+    foreach (var invalid in new[] { "ped", "PED1", "A1", "Á", " " })
+        Throws(() => (config with { OrderFolioSeries = invalid }).Validate(order));
     return Task.CompletedTask;
 });
 foreach (var (stage, operation) in new[]
@@ -275,10 +286,11 @@ foreach (var (stage, operation) in new[]
         {
             Assert(error.Response.Failure == new NativeFailure(operation, 1));
             Assert(error.Response.DocumentId == (stage == "disconnect" ? 42 : (int?)null));
-            Assert(error.Response.Stage == (stage is "id" or "disconnect" ? "applied-folio-unverified" : "failed-or-unknown"));
+            Assert(error.Response.Stage == (stage == "disconnect" ? "applied-folio-unverified" : "failed-or-unknown"));
         }
         Assert(f.Calls.Last() == "free" && f.Calls.Contains("disconnect"));
-        if (stage is "header" or "line" or "apply" or "abort") Assert(f.Calls.Contains("abort"));
+        if (stage is "header" or "line" or "id" or "apply" or "abort") Assert(f.Calls.Contains("abort"));
+        if (stage == "id") Assert(!f.Calls.Contains("apply"));
         return Task.CompletedTask;
     });
 await Test("native worker response reaches history without accepting an unverified folio", () => WithCycle(async (c, h, _, o) =>
@@ -426,14 +438,14 @@ sealed class CatalogHandler(Func<HttpRequestMessage, HttpResponseMessage> respon
 }
 sealed class FakeNative : INativeApi
 {
-    public List<string> Calls = []; public string? Fail; public string? HeaderDescription; public int ParameterList, CustomerId, ArticleId, WarehouseId; public double Price, Discount;
+    public List<string> Calls = []; public string? Fail; public string? HeaderDescription, HeaderFolio; public int ParameterList, CustomerId, ArticleId, WarehouseId; public double Price, Discount;
     int Call(string s) { Calls.Add(s); return Fail == s || (Fail == "abort" && s == "line") ? 1 : 0; }
     public void SetErrorHandling(int a, int b) => Call("errors"); public void SalesErrorHandling(int a, int b) => Call("sales-errors");
     public int NewDB() { Call("newdb"); return 0; }
     public int NewTrn(int db, int type) { if (type != 1) throw new Exception(); Call("newtrn"); return 0; }
     public int Connect(int db, string path, string user, string pass) => Call("connect"); public int SetSalesDatabase(int db) => Call("setdb");
     public int NewOrder(string date, string folio, int customerId, int addressId, int warehouseId, string deliveryDate, string discountType, double discount, string purchaseOrder, string description, int sellerId, int replacedTaxId, int replacementTaxId, int currencyId, int parameterList)
-    { HeaderDescription = description; ParameterList = parameterList; CustomerId = customerId; WarehouseId = warehouseId; return Call("header"); }
+    { HeaderFolio = folio; HeaderDescription = description; ParameterList = parameterList; CustomerId = customerId; WarehouseId = warehouseId; return Call("header"); }
     public int Line(int articleId, double quantity, double price, double discount, string notes) { ArticleId = articleId; Price = price; Discount = discount; return Call("line"); }
     public int Apply() => Call("apply"); public int DocumentId(ref int id) { id = 42; return Call("id"); }
     public void Abort() { Call("abort"); if (Fail == "abort") throw new Exception(); }

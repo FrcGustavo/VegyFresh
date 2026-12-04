@@ -4,6 +4,7 @@
   "branch": "SUCURSAL_PRUEBA",
   "warehouse": "ALMACEN_PRUEBA",
   "warehouseId": 123,
+  "orderFolioSeries": "",
   "catalogMappingsVerified": false,
   "customers": { "CLIENTE_PRUEBA": { "customerId": 456, "addressId": 0 } },
   "products": { "FOLIO_EXACTO": { "articleId": 789, "unit": "KG" } }

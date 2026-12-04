@@ -198,7 +198,11 @@ Ese objeto reemplaza `adapter`. Preparar `native.local.json` desde
 `native.example.json`. `customers` relaciona claves locales con IDs numéricos de
 Microsip; `products` relaciona folios exactos con `articleId` y unidad verificada.
 `warehouseId` debe pertenecer a la sucursal y empresa indicadas. No se asume que
-ningún ID sea igual al UUID de VegyFresh. `catalogMappingsVerified` permanece
+ningún ID sea igual al UUID de VegyFresh. Confirmar el consecutivo de pedidos en
+Ventas para la empresa y sucursal de prueba. Si usa una serie, configurar
+`orderFolioSeries` con sus 1 a 3 letras mayúsculas. Si usa un consecutivo sin
+serie, dejar el campo vacío u omitirlo. Microsip asigna el siguiente folio.
+`catalogMappingsVerified` permanece
 `false` hasta validar catálogos, unidad de venta y destino en la empresa de prueba.
 No hay consulta automática de catálogos en este subconjunto documentado.
 Una relación ausente o sin verificar rechaza la operación con causa explícita.
@@ -221,8 +225,10 @@ No llama `SetReglasVentas` ni `SetReglasPedidos`: conserva sus validaciones y
 preferencias. Los ceros del encabezado solicitan los valores documentados del
 cliente para dirección, vendedor y moneda; no sustituyen IDs de artículos.
 
-**Límite actual:** `GetDoctoVeId` acredita un ID interno, no el folio asignado.
-Después de aplicar se comunica `applied-folio-unverified` sin inventar recibo y
+`GetDoctoVeId` devuelve el ID interno mientras el pedido está en proceso. El
+puente lo captura antes de aplicar y lo reporta solo cuando la aplicación se
+confirma. El folio asignado queda pendiente de verificación. Después de aplicar
+se comunica `applied-folio-unverified` sin inventar recibo y
 el motor deja el pedido en `review`. `lookup` siempre devuelve `unknown` hasta
 verificar una búsqueda fiable por referencia. No hay reenvío automático real.
 El operador debe revisar por referencia y ejecutar `resolve`. No se han probado
