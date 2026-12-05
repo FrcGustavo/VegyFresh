@@ -6,6 +6,7 @@ VegyFresh is a monorepo for an administrator application, customer portal and te
 | --- | --- |
 | `apps/frontend` | Administrator web application |
 | `apps/portal` | Customer portal |
+| `apps/landing` | Public marketing site for vegyfresh.mx |
 | `services/backend` | NestJS API and PostgreSQL integration |
 | `services/microsip-sync` | Local order synchronizer with durable history and Microsip simulator |
 | `clients/api-client` | Shared API client and generated contract |
