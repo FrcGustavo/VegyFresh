@@ -54,9 +54,9 @@ export class OrdersService {
           organizationId,
           productsRepository,
         );
-        const orderFolio = await this.foliosService.generateFolio(
-          'orders',
+        const orderFolio = await this.foliosService.generateOrderFolio(
           organizationId,
+          manager,
         );
 
         const order = orderRepository.create({
