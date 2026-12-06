@@ -2,7 +2,7 @@
 
 The root Makefile runs JavaScript and TypeScript checks in a Node 24 container with pnpm 10.11, and delegates synchronizer validation to its own Makefile and .NET 10 SDK container. Docker and Docker Compose are required; host Node and .NET are not needed. `make install` prepares the pnpm dependencies, including the optional synchronizer reference.
 
-- `make lint` runs Node unit lint/type validation and synchronizer .NET format verification.
+- `make lint` runs Node unit lint/type validation, including the landing app, and synchronizer .NET format verification.
 - `make check-types` runs Node type checks and compiles the synchronizer CLI in Release mode.
 - `make test` runs Node unit tests and synchronizer tests using simulated Microsip and HTTP fixtures.
 - `make build` builds Node units and the .NET synchronizer CLI in Release mode.
@@ -23,6 +23,9 @@ Unit Makefiles use the same container and volumes. For example, run
 `make -C clients/api-client check contract` or
 `make -C jobs/seed-api check`. See each unit's README for generation and seed
 inputs.
+
+`make -C apps/landing check` uses the shared Node tooling container for lint,
+type checks, tests and the production build.
 
 `make -C services/microsip-sync check` uses a separate .NET 10 SDK container to
 validate the synchronizer with simulated Microsip and HTTP fixtures. The
