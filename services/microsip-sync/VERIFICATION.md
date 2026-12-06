@@ -71,3 +71,52 @@ El puente conserva `lookup=unknown`. Incluso después de una aplicación exitosa
 solo se obtiene un ID interno; no se inventa un folio. El motor deja el pedido
 en revisión hasta que un operador compruebe el documento y registre su folio.
 La publicación x86 no constituye certificación ni autorización de producción.
+
+## Guion del piloto autorizado con ejecutables x86 en Windows
+
+Usar una empresa desechable y un pedido de VegyFresh creado para esta prueba. No
+apuntar la configuración a una empresa de cliente. Conservar la configuración,
+el historial SQLite y la evidencia operativa en una ubicación privada; no subir
+credenciales, correspondencias ni datos de la empresa al repositorio.
+
+1. **Carga y licencia.** En la máquina Windows autorizada con las dependencias
+   x86 de Microsip, ejecutar
+   `Microsip.Diagnostic.exe inspect RUTA_DLL` y después `connect RUTA_DLL` según
+   [diagnostic/README.md](diagnostic/README.md). Registrar versión, hash,
+   arquitectura, exports, códigos de conexión y liberación de licencia. Un
+   `connect` exitoso acredita solo esa sesión y esa empresa.
+2. **Correspondencias.** Verificar en Microsip empresa, sucursal, almacén,
+   cliente, artículos y unidad de venta. Registrar las claves y los IDs en
+   `native.local.json` privado; confirmar el folio exacto del artículo y la
+   serie del consecutivo de pedidos. Marcar `catalogMappingsVerified=true`
+   únicamente después de comprobarlos. La validación local del puente no
+   sustituye estas consultas manuales.
+3. **Pedido controlado.** Configurar `since` y `statuses: ["APPROVED"]` para
+   acotar el piloto.
+   Antes de ejecutar, consultar todas las páginas de `GET /orders` y comprobar
+   manualmente qué pedidos de WhatsApp aprobados serían elegibles, incluyendo
+   los ya presentes en `history`. El CLI no tiene modo de simulación previa:
+   `since` y `statuses` por sí solos no aseguran que haya un único pedido.
+   Ejecutar `once` con el adaptador Microsip cuando el único pedido elegible sea
+   el de prueba. Revisar `history` antes de otro ciclo. Comprobar en Ventas que
+   existe un solo documento con referencia `vegyfresh:<organization UUID>:<order UUID>`,
+   cliente, almacén, folios, cantidades y unidades esperados. Comparar precio,
+   descuento e impuestos calculados por Microsip con la lista del cliente; el
+   sincronizador envía `-1` para precio y descuento y no envía importes de
+   VegyFresh.
+4. **Folio y recuperación.** Anotar el folio que muestra Ventas y comprobar el
+   estado `review` del historial: el puente solo conoce el ID interno. Tras
+   verificar el documento, detener el servicio y ejecutar `resolve` con ese
+   folio; un segundo `once` debe omitir el pedido. Para probar interrupciones,
+   usar otro pedido de prueba y cortar el proceso durante la aplicación. Antes
+   de cualquier reintento, buscar manualmente la referencia y confirmar que
+   no hay documento ni trabajo pendiente capaz de aparecer después. Si existe,
+   usar `resolve`; si se acredita ausencia duradera y el historial ya salió de
+   `submitting`, usar `retry --confirmed-absent` y vigilar el siguiente ciclo.
+   Nunca repetir una escritura incierta solo porque el proceso terminó o
+   `lookup` devolvió `unknown`.
+
+Registrar por cada caso el pedido de prueba, hora, resultado de `history`, folio
+visto en Ventas y comparación de renglones. Una aplicación sin folio comprobado,
+una diferencia de precio o unidad, o una referencia no localizable deja el piloto
+pendiente de revisión; no habilitar ciclos continuos con pedidos reales.

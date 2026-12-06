@@ -16,8 +16,8 @@ completa en la descripción y solicita políticas Microsip con precio/descuento
 
 El [diagnóstico x86](../../services/microsip-sync/diagnostic/README.md) sigue
 independiente. La publicación autocontenida se verifica por compilación e
-inspección PE, sin ejecutar Windows ni certificar la DLL. No se instala Windows
-en la Mac y no se han ejecutado pedidos productivos.
+inspección PE. En Windows se comprobó la carga de la DLL, el flujo con el
+simulador y el registro de un rechazo de autenticación con datos ficticios.
 
 La verificación portable usa HTTP y SQLite temporales, un simulador persistente,
 interrupciones de procesos y una interfaz nativa falsa. Se comprueba continuidad
@@ -32,6 +32,8 @@ por referencia no está acreditada: `lookup` devuelve `unknown`. El subconjunto
 usado obtiene el ID interno, pero no un folio verificado; incluso una aplicación
 exitosa queda en revisión hasta comprobar el folio y ejecutar `resolve`.
 Nunca se reenvía automáticamente una escritura real de resultado incierto.
+El [guion del piloto](../../services/microsip-sync/VERIFICATION.md#guion-del-piloto-autorizado-con-ejecutables-x86-en-windows)
+detalla los casos de prueba y la evidencia que debe quedar registrada.
 
 ## Alcance acordado
 
