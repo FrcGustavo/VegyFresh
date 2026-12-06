@@ -25,9 +25,10 @@ estáticos y no necesita Netlify Functions.
 
 WhatsApp es la acción principal. El botón queda desactivado mientras falta un
 enlace válido. Facebook está en el pie. Para activar WhatsApp, configura
-`VEGYFRESH_WHATSAPP_URL` con el enlace oficial
-del nombre de usuario de VegyFresh en WhatsApp Business y vuelve a compilar.
-La compilación rechaza enlaces con números de teléfono, enlaces cortos opacos
-y parámetros. Antes de activar el enlace, prueba desde una cuenta que no
-tenga guardado el número que se abre el chat correcto y que el número sigue
-oculto.
+`VEGYFRESH_WHATSAPP_URL` con el enlace oficial de WhatsApp Business y vuelve a
+compilar. Se aceptan el enlace de nombre de usuario (`https://wa.me/usuario`)
+y el enlace directo (`https://wa.me/message/ABC123`). En desarrollo puedes
+poner la variable en `apps/landing/.env.local`. La compilación rechaza enlaces
+con el número de teléfono en la ruta o con parámetros. Antes de desplegar,
+comprueba desde otra cuenta que el enlace abre el chat correcto. WhatsApp
+Business puede mostrar el número comercial en el perfil.
