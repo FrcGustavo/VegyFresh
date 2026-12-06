@@ -9,13 +9,17 @@ import {
 } from "@mui/material";
 import { Button } from "@mui/material";
 import { useNavigate } from "@tanstack/react-router";
+import { useAuth } from "@/auth/useAuth";
+import { canAccessOrganizationResource, canAccessUsersResource } from "@/domain/auth/authorization";
 import {
   useThemePreferenceStore,
   type ThemePreference,
 } from "@/infrastructure/preferences/useThemePreferenceStore";
+import { WhatsappOrderSettings } from "./WhatsappOrderSettings";
 
 export default function SettingsPage() {
   const navigate = useNavigate();
+  const { organization, role, user } = useAuth();
   const themePreference = useThemePreferenceStore(
     (state) => state.themePreference,
   );
@@ -55,6 +59,14 @@ export default function SettingsPage() {
           Editar organización
         </Button>
       </Paper>
+      {organization && user && canAccessOrganizationResource(role) && (
+        <WhatsappOrderSettings
+          key={`${organization.id}:${user.id}`}
+          organizationId={organization.id}
+          user={user}
+          canListUsers={canAccessUsersResource(role)}
+        />
+      )}
     </Box>
   );
 }

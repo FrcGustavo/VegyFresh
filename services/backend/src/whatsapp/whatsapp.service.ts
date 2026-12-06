@@ -14,6 +14,10 @@ import { Product } from '../catalog/products/entities/product.entity';
 import { OrdersService } from '../orders/orders.service';
 import { OrderOrigin, OrderStatus } from '../orders/entities/order.entity';
 import config from '../config';
+import {
+  WhatsappOrderSettingsService,
+  type WhatsappOrderAssignment,
+} from './whatsapp-order-settings.service';
 
 type MetaMessage = {
   from: string;
@@ -23,7 +27,10 @@ type MetaMessage = {
 type MetaWebhookPayload = {
   entry?: Array<{
     changes?: Array<{
-      value?: { messages?: MetaMessage[] };
+      value?: {
+        metadata?: { phone_number_id?: string };
+        messages?: MetaMessage[];
+      };
     }>;
   }>;
 };
@@ -38,6 +45,7 @@ export class WhatsappService {
     private readonly clientsService: ClientsService,
     private readonly productsService: ProductsService,
     private readonly ordersService: OrdersService,
+    private readonly orderSettings: WhatsappOrderSettingsService,
   ) {}
 
   verifyWebhook(
@@ -76,35 +84,31 @@ export class WhatsappService {
       throw new UnauthorizedException('Invalid webhook signature');
     }
 
-    const messages = this.extractMessages(payload);
-    this.logger.log(
-      `[webhook:incoming] ✅ Valid signature — messages=${messages.length}`,
-    );
-
-    for (const message of messages) {
-      const incomingText = message.text?.body?.trim();
-      if (!incomingText) {
-        continue;
-      }
-
-      const normalizedFrom = this.normalizePhone(message.from);
-      this.logger.log(
-        `[webhook:incoming] normalized phone: ${message.from} → ${normalizedFrom} text="${incomingText}"`,
+    for (const value of this.extractMessageEvents(payload)) {
+      const assignment = await this.orderSettings.findAssignment(
+        value.metadata?.phone_number_id,
       );
+      if (!assignment) continue;
 
-      await this.processMessage(normalizedFrom, incomingText);
+      for (const message of value.messages ?? []) {
+        const incomingText = message.text?.body?.trim();
+        if (incomingText) {
+          await this.processMessage(
+            this.normalizePhone(message.from),
+            incomingText,
+            assignment,
+          );
+        }
+      }
     }
   }
 
-  private async processMessage(phone: string, text: string): Promise<void> {
-    const organizationId = this.appConfig.whatsapp.organizationId;
-    if (!organizationId) {
-      this.logger.warn(
-        '[webhook:incoming] WHATSAPP_ORGANIZATION_ID not configured — skipping tenant-scoped processing',
-      );
-      return;
-    }
-
+  private async processMessage(
+    phone: string,
+    text: string,
+    assignment: WhatsappOrderAssignment,
+  ): Promise<void> {
+    const { organizationId } = assignment;
     const client = await this.clientsService.findByPhone(phone, organizationId);
     const products = await this.productsService.findAll({}, organizationId);
 
@@ -141,7 +145,7 @@ export class WhatsappService {
       await this.createOrderFromInterpretation(
         client.id,
         interpretation.extractedData,
-        organizationId,
+        assignment,
       );
     }
 
@@ -151,16 +155,8 @@ export class WhatsappService {
   private async createOrderFromInterpretation(
     clientId: string,
     extractedData: Record<string, unknown>,
-    organizationId: string,
+    { organizationId, botUserId }: WhatsappOrderAssignment,
   ): Promise<void> {
-    const botUserId = this.appConfig.whatsapp.botUserId;
-    if (!botUserId) {
-      this.logger.warn(
-        '[order:create] WHATSAPP_BOT_USER_ID not configured — skipping order creation',
-      );
-      return;
-    }
-
     const rawItems = extractedData.items as Array<{
       product_id: string;
       quantity: number;
@@ -332,7 +328,7 @@ export class WhatsappService {
     return timingSafeEqual(signatureBuffer, expectedBuffer);
   }
 
-  private extractMessages(payload: unknown): MetaMessage[] {
+  private extractMessageEvents(payload: unknown) {
     if (!payload || typeof payload !== 'object') {
       return [];
     }
@@ -341,7 +337,9 @@ export class WhatsappService {
     const entries = metaPayload.entry ?? [];
 
     return entries.flatMap((entry) =>
-      (entry.changes ?? []).flatMap((change) => change.value?.messages ?? []),
+      (entry.changes ?? []).flatMap(({ value }) =>
+        value?.messages?.length ? [value] : [],
+      ),
     );
   }
 }

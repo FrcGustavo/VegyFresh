@@ -31,5 +31,6 @@ export const adminRoutes = Object.freeze({
   [`${prefix}/inventory/movements`]: operations("get"),
   [`${prefix}/inventory/adjustments`]: operations("post"),
   [`${prefix}/ai/interpret`]: operations("post"),
+  [`${prefix}/whatsapp/order-settings`]: operations("get", "patch"),
   [`${prefix}/whatsapp/send`]: operations("post"),
 });

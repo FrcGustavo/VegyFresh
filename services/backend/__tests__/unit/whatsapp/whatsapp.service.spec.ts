@@ -1,32 +1,82 @@
+import { createHmac } from 'node:crypto';
 import { WhatsappService } from 'src/whatsapp/whatsapp.service';
-import { ClientsService } from 'src/clients/clients.service';
-import { ProductsService } from 'src/catalog/products/products.service';
-import { OrdersService } from 'src/orders/orders.service';
 
 describe('WhatsappService', () => {
   let service: WhatsappService;
+  const findAssignment = jest.fn((phoneNumberId?: string) =>
+    Promise.resolve(
+      phoneNumberId === 'test-number'
+        ? { organizationId: 'org-1', botUserId: 'user-1' }
+        : null,
+    ),
+  );
+  const findByPhone = jest.fn().mockResolvedValue({ id: 'client-1' });
+  const product = { id: 'product-1', name: 'Tomate', folio: 'P1' };
+  const createOrder = jest.fn().mockResolvedValue({ id: 'order-1' });
 
   beforeEach(() => {
+    jest.clearAllMocks();
     service = new WhatsappService(
       {
         whatsapp: {
           verifyToken: 'verify-token',
-          organizationId: 'org-1',
-          botUserId: 'user-1',
           accessToken: '',
           phoneNumberId: '',
           apiVersion: 'v20.0',
           appSecret: 'secret',
         },
       } as never,
-      { interpretMessage: jest.fn() } as never,
-      {} as ClientsService,
-      {} as ProductsService,
-      {} as OrdersService,
+      {
+        interpretMessage: jest.fn().mockResolvedValue({
+          intent: 'CREATE_ORDER',
+          extractedData: { items: [{ product_id: product.id, quantity: 5 }] },
+          replyText: 'Pedido recibido',
+        }),
+      } as never,
+      {
+        findByPhone,
+        findOne: jest.fn().mockResolvedValue({ id: 'client-1' }),
+      } as never,
+      {
+        findAll: jest.fn().mockResolvedValue([product]),
+        findOne: jest.fn().mockResolvedValue(product),
+      } as never,
+      { create: createOrder } as never,
+      { findAssignment } as never,
     );
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  it('creates orders using the assignment for the signed receiving number only', async () => {
+    const changes = ['unlinked-number', 'test-number', undefined].map(
+      (phoneNumberId) => ({
+        value: {
+          metadata: { phone_number_id: phoneNumberId },
+          messages: [{ from: '5215551234567', text: { body: 'tomate 5' } }],
+        },
+      }),
+    );
+    const payload = { entry: [{ changes }] };
+    const rawBody = JSON.stringify(payload);
+    const signature = `sha256=${createHmac('sha256', 'secret').update(rawBody).digest('hex')}`;
+
+    await expect(
+      service.handleWebhook(payload, 'invalid', rawBody),
+    ).rejects.toThrow('Invalid webhook signature');
+    expect(findAssignment).not.toHaveBeenCalled();
+
+    await service.handleWebhook(payload, signature, rawBody);
+
+    expect(findByPhone).toHaveBeenCalledTimes(1);
+    expect(findByPhone).toHaveBeenCalledWith('525551234567', 'org-1');
+    expect(createOrder).toHaveBeenCalledTimes(1);
+    expect(createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'user-1',
+        client_id: 'client-1',
+        status: 'PENDING_REVIEW',
+        origin: 'WHATSAPP',
+      }),
+      'org-1',
+    );
   });
 });

@@ -41,8 +41,10 @@ import type {
   UpdatePurchaseInput,
   UpdateSupplierInput,
   UpdateUserInput,
+  UpdateWhatsappOrderSettingsInput,
   User,
   UserListQuery,
+  WhatsappOrderSettings,
   WhatsappResult,
 } from "./types.js";
 import type { ApiRequest } from "./transport.js";
@@ -265,6 +267,15 @@ export function createApiClient({ request }: { request: ApiRequest }) {
         ),
     },
     whatsapp: {
+      getOrderSettings: (options?: RequestInit) =>
+        requireBody(request<WhatsappOrderSettings>("/whatsapp/order-settings", options)),
+      updateOrderSettings: (input: UpdateWhatsappOrderSettingsInput) =>
+        requireBody(
+          request<WhatsappOrderSettings>("/whatsapp/order-settings", {
+            method: "PATCH",
+            body: JSON.stringify(input),
+          }),
+        ),
       send: (input: CreateWhatsappInput) =>
         requireBody(
           request<WhatsappResult>("/whatsapp/send", {

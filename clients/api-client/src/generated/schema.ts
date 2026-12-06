@@ -563,6 +563,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/whatsapp/order-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get WhatsApp order settings for the current organization */
+        get: operations["WhatsappController_getOrderSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save WhatsApp order settings for the current organization */
+        patch: operations["WhatsappController_updateOrderSettings"];
+        trace?: never;
+    };
     "/api/v1/whatsapp/webhook": {
         parameters: {
             query?: never;
@@ -1091,6 +1109,18 @@ export interface components {
             context?: {
                 [key: string]: unknown;
             };
+        };
+        WhatsappOrderSettingsDto: {
+            available: boolean;
+            activationRequired: boolean;
+            /** Format: uuid */
+            botUserId: string | null;
+            botUserName: string | null;
+        };
+        UpdateWhatsappOrderSettingsDto: {
+            /** Format: uuid */
+            botUserId?: string;
+            verifyToken?: string;
         };
         CreateWhatsappDto: {
             /** @example 5491122334455 */
@@ -3527,6 +3557,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WhatsappController_getOrderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsappOrderSettingsDto"];
+                };
+            };
+        };
+    };
+    WhatsappController_updateOrderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWhatsappOrderSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsappOrderSettingsDto"];
+                };
             };
         };
     };

@@ -37,6 +37,8 @@ export type CreatePurchaseInput = Schema<"CreatePurchaseDto">;
 export type UpdatePurchaseInput = Partial<CreatePurchaseInput>;
 export type CreateAiInput = Schema<"CreateAiDto">;
 export type CreateWhatsappInput = Schema<"CreateWhatsappDto">;
+export type UpdateWhatsappOrderSettingsInput = Schema<"UpdateWhatsappOrderSettingsDto">;
+export type WhatsappOrderSettings = Schema<"WhatsappOrderSettingsDto">;
 
 export type ClientListQuery = NonNullable<
   operations["ClientsController_findAll"]["parameters"]["query"]

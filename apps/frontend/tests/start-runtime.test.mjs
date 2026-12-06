@@ -127,6 +127,18 @@ test("built Start routes isolate sessions and forward only authorized API calls"
   const [usersA, usersB, usersGuest] = await Promise.all([alice, bob, ""].map((cookie) => fetch(`${origin}/api/v1/users`, { headers: { cookie, authorization: "Bearer forged" } })));
   assert.equal((await usersA.json()).owner, "Alice"); assert.equal((await usersB.json()).owner, "Bob"); assert.equal(usersGuest.status, 401);
   assert.match(usersA.headers.get("cache-control"), /private, no-store/);
+  const whatsappSettings = `${origin}/api/v1/whatsapp/order-settings`;
+  const whatsappGuest = await fetch(whatsappSettings);
+  assert.equal(whatsappGuest.status, 401);
+  const whatsappAlice = await fetch(whatsappSettings, { headers: { cookie: alice } });
+  assert.equal((await whatsappAlice.json()).owner, "Alice");
+  const whatsappBob = await fetch(whatsappSettings, {
+    method: "PATCH",
+    headers: { cookie: bob, origin, "content-type": "application/json" },
+    body: JSON.stringify({ botUserId: "Bob" }),
+  });
+  assert.equal(whatsappBob.status, 200);
+  assert.equal((await whatsappBob.json()).owner, "Bob");
   const before = apiCalls;
   assert.equal((await fetch(`${origin}/api/v1/not-allowed`, { headers: { cookie: alice } })).status, 404);
   assert.equal((await fetch(`${origin}/api/v1/users`, { method: "POST", headers: { cookie: alice, origin: "https://attacker.example" } })).status, 403);
