@@ -55,12 +55,10 @@ export class FoliosService {
   }
 
   private async countExistingFolios(
-    resource: FolioResource,
+    resource: Exclude<FolioResource, 'orders'>,
     organization: Organization,
   ) {
     switch (resource) {
-      case 'orders':
-        return this.getCount('Order', organization);
       case 'suppliers':
         return this.getCount('Supplier', organization);
       case 'inventory_entries':
@@ -117,7 +115,39 @@ export class FoliosService {
     };
   }
 
-  async generateFolio(resource: FolioResource, organizationId?: string) {
+  async generateOrderFolio(organizationId: string, manager: EntityManager) {
+    // Serialize allocations for this organization and resource until the order commits.
+    const organization = await manager.getRepository(Organization).findOneBy({
+      id: organizationId,
+    });
+    if (!organization) {
+      throw new NotFoundException(
+        `Organization with ID ${organizationId} not found for folio generation`,
+      );
+    }
+
+    await manager.query(
+      "SELECT pg_advisory_xact_lock(hashtext('orders'), hashtext($1))",
+      [organization.id],
+    );
+
+    const prefix = this.resolvePrefix('orders', organization);
+    const repository = manager.getRepository('Order');
+    let sequence =
+      (await repository.countBy({ organization_id: organizationId })) + 1;
+    let folio: string;
+    do {
+      folio = this.buildFolio(prefix, String(sequence++));
+    } while (
+      await repository.existsBy({ organization_id: organizationId, folio })
+    );
+    return folio;
+  }
+
+  async generateFolio(
+    resource: Exclude<FolioResource, 'orders'>,
+    organizationId?: string,
+  ) {
     if (resource === 'organizations') {
       const prefix = this.resolvePrefix(resource);
       const countOrganizations = await this.dataSource
