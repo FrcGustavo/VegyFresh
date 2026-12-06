@@ -1,16 +1,18 @@
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
+include $(ROOT)/infrastructure/tooling/commands.mk
+PNPM := $(TOOLS_COMPOSE) run --build --rm --no-deps -w /repo/apps/landing tools pnpm
 LANDING_PORT ?= 4175
 
 .PHONY: build check dev preview docker-build start
 
 build:
-	corepack pnpm run build
+	$(PNPM) run build
 
 check:
-	corepack pnpm run lint
-	corepack pnpm run build
-	corepack pnpm run check-types
-	corepack pnpm test
+	$(PNPM) run lint
+	$(PNPM) run check-types
+	$(PNPM) run test
+	$(PNPM) run build
 
 dev:
 	corepack pnpm run dev

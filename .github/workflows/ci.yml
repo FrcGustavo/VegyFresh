@@ -16,7 +16,9 @@ jobs:
       api_client: ${{ steps.filter.outputs.api_client }}
       frontend: ${{ steps.filter.outputs.frontend }}
       portal: ${{ steps.filter.outputs.portal }}
+      landing: ${{ steps.filter.outputs.landing }}
       backend: ${{ steps.filter.outputs.backend }}
+      microsip_sync: ${{ steps.filter.outputs.microsip_sync }}
       seed_api: ${{ steps.filter.outputs.seed_api }}
       contract: ${{ steps.filter.outputs.contract }}
     steps:
@@ -29,6 +31,7 @@ jobs:
           filters: |
             shared: &shared
               - 'Makefile'
+              - '.github/workflows/ci.yml'
               - 'compose.yml'
               - 'infrastructure/tooling/**'
             api_client:
@@ -42,8 +45,15 @@ jobs:
               - 'apps/portal/**'
               - 'clients/api-client/**'
               - *shared
+            landing:
+              - 'apps/landing/**'
+              - *shared
             backend:
               - 'services/backend/**'
+              - *shared
+            microsip_sync:
+              - 'services/microsip-sync/**'
+              - 'clients/api-client/**'
               - *shared
             seed_api:
               - 'jobs/seed-api/**'
@@ -105,6 +115,42 @@ jobs:
         run: make test-e2e
       - run: docker build -f services/backend/Dockerfile -t vegyfresh-check .
       - run: docker run --rm --entrypoint node vegyfresh-check -e "require('node:assert/strict').ok(require('node:fs').existsSync('dist/main.js')); require('./dist/app.module.js'); require('jwks-rsa').passportJwtSecret({ jwksUri:'http://localhost:8080/unused' });"
+
+  landing:
+    needs: changes
+    if: needs.changes.outputs.landing == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C apps/landing check
+      - run: docker build -f apps/landing/Dockerfile -t vegyfresh-landing-check .
+      - name: Verify static content in runtime image
+        run: docker run --rm --entrypoint sh vegyfresh-landing-check -c 'test -s /usr/share/nginx/html/index.html'
+
+  microsip-sync:
+    needs: changes
+    if: needs.changes.outputs.microsip_sync == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C services/microsip-sync check
+      - run: make -C services/microsip-sync reference-check
+      - name: Verify Windows packaging
+        run: make -C services/microsip-sync publish-windows
+      - name: Verify 32-bit Windows executables
+        run: |
+          set -eu
+          artifacts=services/microsip-sync/artifacts/win-x86
+          for executable in \
+            sync/Microsip.Sync.exe \
+            native/Microsip.NativeHost.exe \
+            diagnostic/Microsip.Diagnostic.exe; do
+            test -s "$artifacts/$executable"
+            file "$artifacts/$executable" | grep -q 'PE32 executable.*Intel 80386'
+          done
+          archive="$artifacts/Microsip.Sync.Desktop-win-x86.zip"
+          test -s "$archive"
+          unzip -p "$archive" Microsip.Sync.Desktop.exe | file - | grep -q 'PE32 executable.*Intel 80386'
 
   seed-api:
     needs: changes
