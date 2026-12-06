@@ -35,7 +35,7 @@ services:
       POSTGRES_USER: identity_test
       POSTGRES_PASSWORD: identity_test
       POSTGRES_DB: identity_test
-      OIDC_ISSUER: http://localhost/realms/vegyfresh
+      OIDC_ISSUER: http://localhost/oidc/vegyfresh
       OIDC_JWKS_URI: http://localhost/certs
       OIDC_API_AUDIENCE: vegyfresh-api
       OIDC_ADMIN_CLIENT_ID: vegyfresh-admin

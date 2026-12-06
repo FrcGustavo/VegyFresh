@@ -37,7 +37,7 @@ test("built Start routes isolate sessions and forward only authorized API calls"
     }
     res.statusCode = 404; res.end("{}");
   });
-  issuer = `http://127.0.0.1:${await listen(identity)}/realms/test`;
+  issuer = `http://127.0.0.1:${await listen(identity)}/oidc/test`;
   let apiCalls = 0;
   let requireRenewal = false;
   let unavailable = false;

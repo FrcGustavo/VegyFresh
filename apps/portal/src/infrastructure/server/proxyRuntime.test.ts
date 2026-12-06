@@ -17,7 +17,7 @@ function oidcProxy(fetchImpl: typeof fetch = vi.fn<typeof fetch>()) {
       VEGYFRESH_API_URL: "https://api.example.test",
       VEGYFRESH_PUBLIC_ORIGIN: portalOrigin,
       VEGYFRESH_SESSION_SECRET: "portal-session-secret-material-1234567890",
-      OIDC_ISSUER: "https://identity.example.test/realms/vegyfresh",
+      OIDC_ISSUER: "https://identity.example.test/oidc/vegyfresh",
       OIDC_CLIENT_ID: "vegyfresh-portal",
       OIDC_CLIENT_SECRET: "test-secret",
       OIDC_API_AUDIENCE: "vegyfresh-api",
@@ -145,7 +145,7 @@ describe("portal server proxy", () => {
     expect(response.headers.getSetCookie()).toHaveLength(2);
     expect(response.headers.get("vary")).toContain("Cookie");
 
-    vi.stubEnv("OIDC_ISSUER", "http://localhost:8080/realms/vegyfresh");
+    vi.stubEnv("OIDC_ISSUER", "http://localhost:8080/oidc/vegyfresh");
     vi.stubEnv("OIDC_CLIENT_ID", "vegyfresh-portal");
     vi.stubEnv("OIDC_CLIENT_SECRET", "test-secret");
     vi.stubEnv("OIDC_API_AUDIENCE", "vegyfresh-api");

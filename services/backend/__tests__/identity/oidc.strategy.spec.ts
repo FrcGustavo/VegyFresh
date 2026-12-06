@@ -10,7 +10,7 @@ import {
   OidcProvisioningStrategy,
 } from 'src/identity/strategies/oidc.strategy';
 
-const issuer = 'https://identity.example/realms/vegyfresh';
+const issuer = 'https://identity.example/oidc/vegyfresh';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
 });

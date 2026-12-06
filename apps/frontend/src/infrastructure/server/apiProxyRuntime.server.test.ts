@@ -6,7 +6,7 @@ import {
 } from "./apiProxyRuntime.server";
 
 beforeEach(() => {
-  vi.stubEnv("OIDC_ISSUER", "https://identity.example.test/realms/vegyfresh");
+  vi.stubEnv("OIDC_ISSUER", "https://identity.example.test/oidc/vegyfresh");
   vi.stubEnv("OIDC_CLIENT_ID", "vegyfresh-admin");
   vi.stubEnv("OIDC_CLIENT_SECRET", "test-secret");
   vi.stubEnv("OIDC_API_AUDIENCE", "vegyfresh-api");

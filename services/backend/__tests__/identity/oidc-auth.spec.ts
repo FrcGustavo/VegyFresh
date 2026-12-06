@@ -32,7 +32,7 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   settings = {
-    issuer: 'https://identity.example/realms/vegyfresh',
+    issuer: 'https://identity.example/oidc/vegyfresh',
     audience: 'vegyfresh-api',
     adminClientId: 'vegyfresh-admin',
     portalClientId: 'vegyfresh-portal',
