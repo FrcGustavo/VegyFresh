@@ -83,22 +83,18 @@ make -C services/backend docker-build
 
 ## WhatsApp Webhook Integration
 
-The WhatsApp webhook creates orders on behalf of a bot user inside a specific tenant organization.
-Two environment variables control this:
+Run the database migrations, then open **Configuración → WhatsApp** in the admin
+as an organization owner or an administrator with `organization:manage`.
+The backend takes the organization from the authenticated session. You can
+assign orders to yourself or choose a user in the same organization. An
+unassigned number requires the existing `WHATSAPP_VERIFY_TOKEN` to link it for
+the first time. The app does not store that token in the assignment.
 
-```
-WHATSAPP_ORGANIZATION_ID=<uuid>   # The target organization that receives webhook orders
-WHATSAPP_BOT_USER_ID=<uuid>       # The user assigned as the order owner for every webhook order
-```
+The assignment is saved against the backend's `WHATSAPP_PHONE_NUMBER_ID`.
+Incoming signed webhook messages must match that receiving number. The Meta
+webhook, access token, app secret, and API version still use the existing
+backend environment variables.
 
-**Prerequisite:** The bot user (`WHATSAPP_BOT_USER_ID`) must belong to the target organization
-(`WHATSAPP_ORGANIZATION_ID`) via `users.organization_id`. Without this, the `findUserOrFail`
-check in `OrdersService` will throw a `NotFoundException` for every incoming webhook order.
-
-To provision this, update the user organization directly:
-
-```sql
-UPDATE users
-SET organization_id = '<WHATSAPP_ORGANIZATION_ID>'
-WHERE id = '<WHATSAPP_BOT_USER_ID>';
-```
+Existing installations can keep the legacy `WHATSAPP_ORGANIZATION_ID` and
+`WHATSAPP_BOT_USER_ID` until they save the assignment in the admin. The saved
+assignment takes precedence. Remove the two legacy variables after saving.

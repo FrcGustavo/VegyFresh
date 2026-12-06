@@ -47,7 +47,7 @@ test("Start SSR keeps concurrent sessions isolated and completes the OIDC callba
     res.statusCode = 404; res.end("{}");
   });
   const identityPort = await listen(identity);
-  issuer = `http://127.0.0.1:${identityPort}/realms/test`;
+  issuer = `http://127.0.0.1:${identityPort}/oidc/test`;
   let apiUnavailable = false;
   let apiCalls = 0;
   let requireRenewal = false;

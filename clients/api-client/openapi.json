@@ -3102,6 +3102,68 @@
         ]
       }
     },
+    "/api/v1/whatsapp/order-settings": {
+      "get": {
+        "operationId": "WhatsappController_getOrderSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappOrderSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get WhatsApp order settings for the current organization",
+        "tags": [
+          "whatsapp"
+        ]
+      },
+      "patch": {
+        "operationId": "WhatsappController_updateOrderSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappOrderSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappOrderSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save WhatsApp order settings for the current organization",
+        "tags": [
+          "whatsapp"
+        ]
+      }
+    },
     "/api/v1/whatsapp/webhook": {
       "get": {
         "operationId": "WhatsappController_verifyWebhook",
@@ -4535,6 +4597,45 @@
         "required": [
           "message"
         ]
+      },
+      "WhatsappOrderSettingsDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "activationRequired": {
+            "type": "boolean"
+          },
+          "botUserId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "botUserName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "available",
+          "activationRequired",
+          "botUserId",
+          "botUserName"
+        ]
+      },
+      "UpdateWhatsappOrderSettingsDto": {
+        "type": "object",
+        "properties": {
+          "botUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "verifyToken": {
+            "type": "string",
+            "writeOnly": true
+          }
+        }
       },
       "CreateWhatsappDto": {
         "type": "object",

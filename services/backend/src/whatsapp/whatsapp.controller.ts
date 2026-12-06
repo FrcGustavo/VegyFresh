@@ -5,23 +5,71 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Query,
   Req,
   Res,
+  ValidationPipe,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { WhatsappService } from './whatsapp.service';
 import { CreateWhatsappDto } from './dto/create-whatsapp.dto';
 import { Public } from '../auth/decorators/public.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Permissions } from '../auth/decorators/permissions.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
+import {
+  UpdateWhatsappOrderSettingsDto,
+  WhatsappOrderSettingsDto,
+} from './dto/whatsapp-order-settings.dto';
+import { WhatsappOrderSettingsService } from './whatsapp-order-settings.service';
 
 type RawBodyRequest = Request & { rawBody?: string };
 
 @ApiTags('whatsapp')
 @Controller('whatsapp')
 export class WhatsappController {
-  constructor(private readonly whatsappService: WhatsappService) {}
+  constructor(
+    private readonly whatsappService: WhatsappService,
+    private readonly orderSettings: WhatsappOrderSettingsService,
+  ) {}
+
+  @Get('order-settings')
+  @Roles('owner', 'admin')
+  @Permissions('organization:manage')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get WhatsApp order settings for the current organization',
+  })
+  @ApiOkResponse({ type: WhatsappOrderSettingsDto })
+  getOrderSettings(@CurrentUser() user: AuthenticatedUser) {
+    return this.orderSettings.getForOrganization(user.org_id);
+  }
+
+  @Patch('order-settings')
+  @Roles('owner', 'admin')
+  @Permissions('organization:manage')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Save WhatsApp order settings for the current organization',
+  })
+  @ApiOkResponse({ type: WhatsappOrderSettingsDto })
+  updateOrderSettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+    input: UpdateWhatsappOrderSettingsDto,
+  ) {
+    return this.orderSettings.save(user, input);
+  }
 
   @Get('webhook')
   @Public()

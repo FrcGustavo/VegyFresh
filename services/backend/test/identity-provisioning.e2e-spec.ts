@@ -6,7 +6,7 @@ import { Role } from '../src/roles/entities/role.entity';
 import { User } from '../src/users/entities/user.entity';
 import { entityPaths, migrationPaths } from '../src/database/discovery';
 
-const issuer = 'https://identity.example.test/realms/vegyfresh';
+const issuer = 'https://identity.example.test/oidc/vegyfresh';
 
 const describeIntegration =
   process.env.IDENTITY_PROVISIONING_TEST === 'true' ? describe : describe.skip;

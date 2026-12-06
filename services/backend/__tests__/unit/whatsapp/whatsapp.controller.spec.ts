@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WhatsappController } from 'src/whatsapp/whatsapp.controller';
 import { WhatsappService } from 'src/whatsapp/whatsapp.service';
+import { WhatsappOrderSettingsService } from 'src/whatsapp/whatsapp-order-settings.service';
 
 describe('WhatsappController', () => {
   let controller: WhatsappController;
@@ -13,7 +14,10 @@ describe('WhatsappController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [WhatsappController],
-      providers: [{ provide: WhatsappService, useValue: whatsappServiceMock }],
+      providers: [
+        { provide: WhatsappService, useValue: whatsappServiceMock },
+        { provide: WhatsappOrderSettingsService, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<WhatsappController>(WhatsappController);

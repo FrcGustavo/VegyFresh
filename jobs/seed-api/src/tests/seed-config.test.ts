@@ -4,7 +4,7 @@ import { loadSeedConfig } from "../config/seed-config.js";
 
 test("requires an explicit bearer access token", () => {
   assert.throws(
-    () => loadSeedConfig({ SEED_KEYCLOAK_USERNAME: "legacy", SEED_KEYCLOAK_PASSWORD: "legacy" }),
+    () => loadSeedConfig({}),
     /SEED_API_BEARER_TOKEN/,
   );
 });

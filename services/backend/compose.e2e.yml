@@ -35,7 +35,7 @@ services:
       POSTGRES_USER: identity_test
       POSTGRES_PASSWORD: identity_test
       POSTGRES_DB: identity_test
-      OIDC_ISSUER: http://localhost/realms/vegyfresh
+      OIDC_ISSUER: http://localhost/oidc/vegyfresh
       OIDC_JWKS_URI: http://localhost/certs
       OIDC_API_AUDIENCE: vegyfresh-api
       OIDC_ADMIN_CLIENT_ID: vegyfresh-admin
@@ -45,7 +45,7 @@ services:
       [
         "sh",
         "-c",
-        "pnpm exec jest --config ./test/jest-e2e.json --runInBand --runTestsByPath test/integration/external-identity.e2e-spec.ts test/integration/identity-resolution.e2e-spec.ts && pnpm exec jest --config ./test/jest-e2e.json --runInBand --runTestsByPath test/identity-provisioning.e2e-spec.ts test/integration/microsip-import.e2e-spec.ts test/integration/order-folios.e2e-spec.ts && pnpm exec jest --config ./test/jest-e2e.json --runInBand --runTestsByPath test/identity.e2e-spec.ts",
+        "pnpm exec jest --config ./test/jest-e2e.json --runInBand --runTestsByPath test/integration/external-identity.e2e-spec.ts test/integration/identity-resolution.e2e-spec.ts && pnpm exec jest --config ./test/jest-e2e.json --runInBand --runTestsByPath test/identity-provisioning.e2e-spec.ts test/integration/microsip-import.e2e-spec.ts test/integration/order-folios.e2e-spec.ts test/integration/whatsapp-order-settings.e2e-spec.ts && pnpm exec jest --config ./test/jest-e2e.json --runInBand --runTestsByPath test/identity.e2e-spec.ts",
       ]
     depends_on:
       db:

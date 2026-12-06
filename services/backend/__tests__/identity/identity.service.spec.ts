@@ -119,8 +119,8 @@ describe('IdentityService', () => {
 
   it('maps admin subject to a local user and loads authorization from the database', async () => {
     findExternalIdentity.mockResolvedValue({
-      issuer: 'https://id.example/realms/vegyfresh',
-      subject: 'kc-subject-1',
+      issuer: 'https://id.example/oidc/vegyfresh',
+      subject: 'oidc-subject-1',
       identity_type: 'user',
       user_id: 'local-user-id',
       client_id: null,
@@ -138,14 +138,14 @@ describe('IdentityService', () => {
     });
 
     const user = await service.resolveUser(
-      'https://id.example/realms/vegyfresh',
-      'kc-subject-1',
+      'https://id.example/oidc/vegyfresh',
+      'oidc-subject-1',
     );
 
     expect(findExternalIdentity).toHaveBeenCalledWith({
       where: {
-        issuer: 'https://id.example/realms/vegyfresh',
-        subject: 'kc-subject-1',
+        issuer: 'https://id.example/oidc/vegyfresh',
+        subject: 'oidc-subject-1',
         identity_type: 'user',
       },
     });
@@ -167,7 +167,7 @@ describe('IdentityService', () => {
 
     await expect(
       service.resolveUser(
-        'https://id.example/realms/vegyfresh',
+        'https://id.example/oidc/vegyfresh',
         'unmapped-admin-subject',
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
@@ -189,8 +189,8 @@ describe('IdentityService', () => {
     findOwnerRole.mockResolvedValue(ownerRole);
 
     const user = await service.resolveAdminUser(
-      'https://id.example/realms/vegyfresh',
-      'kc-new-admin',
+      'https://id.example/oidc/vegyfresh',
+      'oidc-new-admin',
       {
         email: '  New.Owner@Example.COM ',
         name: ' New Owner ',
@@ -212,8 +212,8 @@ describe('IdentityService', () => {
       avatar_url: null,
     });
     expect(createExternalIdentity).toHaveBeenCalledWith({
-      issuer: 'https://id.example/realms/vegyfresh',
-      subject: 'kc-new-admin',
+      issuer: 'https://id.example/oidc/vegyfresh',
+      subject: 'oidc-new-admin',
       identity_type: 'user',
       user_id: 'new-user-id',
       client_id: null,
@@ -231,8 +231,8 @@ describe('IdentityService', () => {
 
   it('returns an existing subject link without changing its profile from newer claims', async () => {
     const linkedIdentity = {
-      issuer: 'https://id.example/realms/vegyfresh',
-      subject: 'kc-subject-1',
+      issuer: 'https://id.example/oidc/vegyfresh',
+      subject: 'oidc-subject-1',
       identity_type: 'user',
       user_id: 'local-user-id',
       client_id: null,
@@ -265,8 +265,8 @@ describe('IdentityService', () => {
 
     await expect(
       service.resolveAdminUser(
-        'https://id.example/realms/vegyfresh',
-        'kc-unlinked-admin',
+        'https://id.example/oidc/vegyfresh',
+        'oidc-unlinked-admin',
         {
           email: ' EXISTING@example.com ',
           name: 'Someone Else',
@@ -297,8 +297,8 @@ describe('IdentityService', () => {
 
       await expect(
         service.resolveAdminUser(
-          'https://id.example/realms/vegyfresh',
-          'kc-incomplete-admin',
+          'https://id.example/oidc/vegyfresh',
+          'oidc-incomplete-admin',
           claims,
         ),
       ).rejects.toMatchObject({
@@ -320,8 +320,8 @@ describe('IdentityService', () => {
 
     await expect(
       service.resolveAdminUser(
-        'https://id.example/realms/vegyfresh',
-        'kc-new-admin',
+        'https://id.example/oidc/vegyfresh',
+        'oidc-new-admin',
         { email: 'new@example.com', name: 'New Owner', emailVerified: true },
       ),
     ).rejects.toBeInstanceOf(InternalServerErrorException);
@@ -332,8 +332,8 @@ describe('IdentityService', () => {
 
   it('reloads and returns a concurrently-created mapping after a unique conflict', async () => {
     const linkedIdentity = {
-      issuer: 'https://id.example/realms/vegyfresh',
-      subject: 'kc-race-admin',
+      issuer: 'https://id.example/oidc/vegyfresh',
+      subject: 'oidc-race-admin',
       identity_type: 'user',
       user_id: 'race-winner-user-id',
       client_id: null,
@@ -373,8 +373,8 @@ describe('IdentityService', () => {
 
     await expect(
       service.resolveAdminUser(
-        'https://id.example/realms/vegyfresh',
-        'kc-other-admin',
+        'https://id.example/oidc/vegyfresh',
+        'oidc-other-admin',
         { email: 'same@example.com', name: 'Other User', emailVerified: true },
       ),
     ).rejects.toMatchObject({
@@ -384,8 +384,8 @@ describe('IdentityService', () => {
 
   it('maps portal subjects only through an existing portal-client identity', async () => {
     findExternalIdentity.mockResolvedValue({
-      issuer: 'https://id.example/realms/vegyfresh',
-      subject: 'kc-client-subject',
+      issuer: 'https://id.example/oidc/vegyfresh',
+      subject: 'oidc-client-subject',
       identity_type: 'portal-client',
       user_id: null,
       client_id: 'local-client-id',
@@ -398,8 +398,8 @@ describe('IdentityService', () => {
     });
 
     const client = await service.resolvePortalClient(
-      'https://id.example/realms/vegyfresh',
-      'kc-client-subject',
+      'https://id.example/oidc/vegyfresh',
+      'oidc-client-subject',
     );
 
     expect(client).toEqual({
@@ -417,7 +417,7 @@ describe('IdentityService', () => {
 
     await expect(
       service.resolvePortalClient(
-        'https://id.example/realms/vegyfresh',
+        'https://id.example/oidc/vegyfresh',
         'unmapped-portal-subject',
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
@@ -428,8 +428,8 @@ describe('IdentityService', () => {
 
   it('rejects a mapped user who is no longer active in their organization', async () => {
     findExternalIdentity.mockResolvedValue({
-      issuer: 'https://id.example/realms/vegyfresh',
-      subject: 'kc-subject-1',
+      issuer: 'https://id.example/oidc/vegyfresh',
+      subject: 'oidc-subject-1',
       identity_type: 'user',
       user_id: 'local-user-id',
       client_id: null,
@@ -443,8 +443,8 @@ describe('IdentityService', () => {
 
     await expect(
       service.resolveUser(
-        'https://id.example/realms/vegyfresh',
-        'kc-subject-1',
+        'https://id.example/oidc/vegyfresh',
+        'oidc-subject-1',
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
