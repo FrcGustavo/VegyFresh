@@ -75,30 +75,43 @@ export class WhatsappService {
     signature?: string,
     rawBody?: string,
   ): Promise<void> {
-    this.logger.log(`[webhook:incoming] signature=${signature ?? 'none'}`);
-
-    if (!this.isValidSignature(signature, rawBody)) {
+    const signatureFailure = this.getSignatureFailure(signature, rawBody);
+    if (signatureFailure) {
       this.logger.warn(
-        '[webhook:incoming] ❌ Invalid signature — request rejected',
+        `[webhook:incoming] Invalid signature httpStatus=401 reason=${signatureFailure}`,
       );
       throw new UnauthorizedException('Invalid webhook signature');
     }
 
-    for (const value of this.extractMessageEvents(payload)) {
-      const assignment = await this.orderSettings.findAssignment(
-        value.metadata?.phone_number_id,
-      );
-      if (!assignment) continue;
+    const events = this.extractMessageEvents(payload);
+    this.logger.log(
+      `[webhook:incoming] Signature verified messageEvents=${events.length}`,
+    );
+
+    for (const value of events) {
+      const receivingNumberId = value.metadata?.phone_number_id;
+      const assignment =
+        await this.orderSettings.findAssignment(receivingNumberId);
+      if (!assignment) {
+        const { phoneNumberId } = this.appConfig.whatsapp;
+        this.logger.warn(
+          `[webhook:incoming] No WhatsApp assignment configuredNumberPresent=${!!phoneNumberId} receivingNumberPresent=${!!receivingNumberId} receivingNumberMatches=${!!phoneNumberId && receivingNumberId === phoneNumberId}`,
+        );
+        continue;
+      }
 
       for (const message of value.messages ?? []) {
         const incomingText = message.text?.body?.trim();
-        if (incomingText) {
-          await this.processMessage(
-            this.normalizePhone(message.from),
-            incomingText,
-            assignment,
-          );
+        if (!incomingText) {
+          this.logger.log('[webhook:incoming] Skipped message without text');
+          continue;
         }
+
+        await this.processMessage(
+          this.normalizePhone(message.from),
+          incomingText,
+          assignment,
+        );
       }
     }
   }
@@ -111,6 +124,10 @@ export class WhatsappService {
     const { organizationId } = assignment;
     const client = await this.clientsService.findByPhone(phone, organizationId);
     const products = await this.productsService.findAll({}, organizationId);
+
+    this.logger.log(
+      `[webhook:incoming] Ready for AI clientFound=${!!client} catalogProducts=${products.length}`,
+    );
 
     const catalog = products.map((p) => ({
       id: p.id,
@@ -275,15 +292,21 @@ export class WhatsappService {
 
     const data = (await response.json()) as {
       messages?: Array<{ id?: string }>;
-      error?: { message?: string };
+      error?: { message?: string; code?: number; error_subcode?: number };
     };
 
     if (!response.ok) {
       const message =
         data.error?.message ?? `Meta API error ${response.status}`;
-      this.logger.error(`Failed to send WhatsApp message: ${message}`);
+      this.logger.error(
+        `[webhook:send] Meta rejected message httpStatus=${response.status} code=${data.error?.code ?? 'none'} subcode=${data.error?.error_subcode ?? 'none'}`,
+      );
       return { sent: false, error: message };
     }
+
+    this.logger.log(
+      `[webhook:send] Meta accepted message httpStatus=${response.status}`,
+    );
 
     return {
       sent: true,
@@ -303,29 +326,24 @@ export class WhatsappService {
     return digits;
   }
 
-  private isValidSignature(signature?: string, rawBody?: string): boolean {
+  private getSignatureFailure(signature?: string, rawBody?: string) {
     const appSecret = this.appConfig.whatsapp.appSecret;
 
-    if (!appSecret) {
-      this.logger.error(
-        'META_APP_SECRET is not configured. Webhook requests cannot be validated.',
-      );
-      return false;
-    }
-
-    if (!signature || !rawBody) {
-      return false;
-    }
+    if (!appSecret) return 'missing_app_secret';
+    if (!signature) return 'missing_signature_header';
+    if (!rawBody) return 'missing_raw_body';
 
     const expected = `sha256=${createHmac('sha256', appSecret).update(rawBody).digest('hex')}`;
     const signatureBuffer = Buffer.from(signature);
     const expectedBuffer = Buffer.from(expected);
 
     if (signatureBuffer.length !== expectedBuffer.length) {
-      return false;
+      return 'invalid_signature_length';
     }
 
-    return timingSafeEqual(signatureBuffer, expectedBuffer);
+    return timingSafeEqual(signatureBuffer, expectedBuffer)
+      ? null
+      : 'signature_mismatch';
   }
 
   private extractMessageEvents(payload: unknown) {
