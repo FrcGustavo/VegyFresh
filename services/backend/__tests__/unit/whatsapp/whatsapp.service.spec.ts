@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { WhatsappService } from 'src/whatsapp/whatsapp.service';
 
 describe('WhatsappService', () => {
@@ -47,12 +47,19 @@ describe('WhatsappService', () => {
     );
   });
 
-  it('logs the reason for a rejected signature without logging its value', async () => {
+  it('logs a reference to a rejected message without exposing the signature or message ID', async () => {
     const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    const payload = { entry: [] };
+    const messageId = 'wamid.test-message';
+    const payload = {
+      entry: [{ changes: [{ value: { messages: [{ id: messageId }] } }] }],
+    };
     const rawBody = JSON.stringify(payload);
     const signature = `sha256=${createHmac('sha256', 'different-secret').update(rawBody).digest('hex')}`;
+    const messageRef = createHash('sha256')
+      .update(messageId)
+      .digest('hex')
+      .slice(0, 16);
 
     try {
       await expect(
@@ -61,7 +68,7 @@ describe('WhatsappService', () => {
       expect(log).not.toHaveBeenCalled();
       expect(warn.mock.calls).toEqual([
         [
-          '[webhook:incoming] Invalid signature httpStatus=401 reason=signature_mismatch',
+          `[webhook:incoming] Invalid signature httpStatus=401 reason=signature_mismatch messageRef=${messageRef}`,
         ],
       ]);
     } finally {
