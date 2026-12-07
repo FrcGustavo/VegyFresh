@@ -6,7 +6,7 @@ import {
   Inject,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { AiService } from '../ai/ai.service';
 import { ClientsService } from '../clients/clients.service';
 import { ProductsService } from '../catalog/products/products.service';
@@ -20,6 +20,7 @@ import {
 } from './whatsapp-order-settings.service';
 
 type MetaMessage = {
+  id?: string;
   from: string;
   text?: { body?: string };
 };
@@ -76,16 +77,20 @@ export class WhatsappService {
     rawBody?: string,
   ): Promise<void> {
     const signatureFailure = this.getSignatureFailure(signature, rawBody);
+    const webhook = payload as MetaWebhookPayload | null | undefined;
+    const messageRef = this.getMessageReference(
+      webhook?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id,
+    );
     if (signatureFailure) {
       this.logger.warn(
-        `[webhook:incoming] Invalid signature httpStatus=401 reason=${signatureFailure}`,
+        `[webhook:incoming] Invalid signature httpStatus=401 reason=${signatureFailure} messageRef=${messageRef}`,
       );
       throw new UnauthorizedException('Invalid webhook signature');
     }
 
     const events = this.extractMessageEvents(payload);
     this.logger.log(
-      `[webhook:incoming] Signature verified messageEvents=${events.length}`,
+      `[webhook:incoming] Signature verified messageEvents=${events.length} messageRef=${messageRef}`,
     );
 
     for (const value of events) {
@@ -95,7 +100,7 @@ export class WhatsappService {
       if (!assignment) {
         const { phoneNumberId } = this.appConfig.whatsapp;
         this.logger.warn(
-          `[webhook:incoming] No WhatsApp assignment configuredNumberPresent=${!!phoneNumberId} receivingNumberPresent=${!!receivingNumberId} receivingNumberMatches=${!!phoneNumberId && receivingNumberId === phoneNumberId}`,
+          `[webhook:incoming] No WhatsApp assignment configuredPhoneNumberId=${this.getLogPhoneNumberId(phoneNumberId)} receivingPhoneNumberId=${this.getLogPhoneNumberId(receivingNumberId)} receivingNumberMatches=${!!phoneNumberId && receivingNumberId === phoneNumberId} messageRef=${this.getMessageReference(value.messages?.[0]?.id)}`,
         );
         continue;
       }
@@ -114,6 +119,23 @@ export class WhatsappService {
         );
       }
     }
+  }
+
+  private getMessageReference(messageId: unknown): string {
+    // Rejected requests are untrusted, so log only a bounded fingerprint.
+    if (
+      typeof messageId !== 'string' ||
+      !messageId.startsWith('wamid.') ||
+      messageId.length > 256
+    ) {
+      return 'none';
+    }
+
+    return createHash('sha256').update(messageId).digest('hex').slice(0, 16);
+  }
+
+  private getLogPhoneNumberId(id: unknown): string {
+    return typeof id === 'string' && /^\d{1,32}$/.test(id) ? id : 'unknown';
   }
 
   private async processMessage(
