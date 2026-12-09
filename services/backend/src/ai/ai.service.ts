@@ -45,7 +45,7 @@ export class AiService {
     context: Record<string, unknown>,
   ): Promise<AiInterpretation> {
     const apiKey = this.configService.get<string>('OPENAI_API_KEY');
-    const model = this.configService.get<string>('AI_MODEL') ?? 'gpt-4o-mini';
+    const model = this.configService.get<string>('AI_MODEL') ?? 'gpt-6-luna';
     const baseUrl =
       this.configService.get<string>('OPENAI_BASE_URL') ??
       'https://api.openai.com/v1';
@@ -73,7 +73,6 @@ Respond with ONLY a JSON object with these keys:
       },
       body: JSON.stringify({
         model,
-        temperature: 0.2,
         messages: [
           { role: 'system', content: prompt },
           {
