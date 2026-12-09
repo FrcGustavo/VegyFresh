@@ -86,6 +86,16 @@ export class ProductsService {
     });
   }
 
+  listOrderCatalog(
+    organizationId: string,
+  ): Promise<Pick<Product, 'id' | 'name' | 'folio'>[]> {
+    return this.productsRepository.find({
+      where: { organization_id: organizationId },
+      select: { id: true, name: true, folio: true },
+      order: { folio: 'ASC' },
+    });
+  }
+
   async findOne(id: string, organizationId: string) {
     const product = await this.productsRepository.findOne({
       where: { id, organization_id: organizationId },

@@ -56,6 +56,16 @@ describe('ProductsService', () => {
     );
   });
 
+  it('loads the complete order catalog with only matching fields in the organization', async () => {
+    await service.listOrderCatalog('org-1');
+
+    expect(productsRepository.find).toHaveBeenCalledWith({
+      where: { organization_id: 'org-1' },
+      select: { id: true, name: true, folio: true },
+      order: { folio: 'ASC' },
+    });
+  });
+
   it('throws when supplier is outside organization scope', async () => {
     suppliersRepository.findOneBy.mockResolvedValue(null);
 

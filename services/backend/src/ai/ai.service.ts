@@ -1,6 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+const PRODUCT_MATCHING_INSTRUCTIONS = `The catalog is in context.products, with fields id, name, and folio.
+Use an exact folio when supplied. Otherwise match by name, allowing minor spelling and Spanish gender or number differences (for example, "manzana rojo" and "manzana roja"). A catalog name may include an extra prefix or grade (such as "Prueba" or "Primera"). Use the unique matching product and keep requested varietal details such as color. If multiple products still match, ask which folio or variant the customer wants. Use the selected catalog entry's id as product_id.`;
+
 export interface AiInterpretation {
   intent: string;
   confidence: number;
@@ -56,8 +59,7 @@ export class AiService {
     }
 
     const prompt = `You are an order assistant for a produce business. The user message may be in Spanish.
-The available products catalog is provided in the context as a JSON array with fields: id, name, folio.
-Your job is to match what the user is requesting to products in the catalog by name or folio (fuzzy match is ok).
+${PRODUCT_MATCHING_INSTRUCTIONS}
 
 Respond with ONLY a JSON object with these keys:
 - intent: "CREATE_ORDER" if the user wants to order products, otherwise "GENERAL_QUERY"
@@ -116,8 +118,7 @@ Respond with ONLY a JSON object with these keys:
     }
 
     const prompt = `You are an order assistant for a produce business. The user message may be in Spanish.
-The available products catalog is provided in the context as a JSON array with fields: id, name, folio.
-Match what the user requests to products by name or folio (fuzzy match is ok).
+${PRODUCT_MATCHING_INSTRUCTIONS}
 
 Respond with ONLY a raw JSON object (no markdown, no code fences) with these keys:
 - intent: "CREATE_ORDER" if the user wants to order products, otherwise "GENERAL_QUERY"
