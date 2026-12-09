@@ -145,17 +145,11 @@ export class WhatsappService {
   ): Promise<void> {
     const { organizationId } = assignment;
     const client = await this.clientsService.findByPhone(phone, organizationId);
-    const products = await this.productsService.findAll({}, organizationId);
+    const catalog = await this.productsService.listOrderCatalog(organizationId);
 
     this.logger.log(
-      `[webhook:incoming] Ready for AI clientFound=${!!client} catalogProducts=${products.length}`,
+      `[webhook:incoming] Ready for AI clientFound=${!!client} catalogProducts=${catalog.length}`,
     );
-
-    const catalog = products.map((p) => ({
-      id: p.id,
-      name: p.name,
-      folio: p.folio,
-    }));
 
     const interpretation = await this.aiService.interpretMessage(text, {
       channel: 'whatsapp',

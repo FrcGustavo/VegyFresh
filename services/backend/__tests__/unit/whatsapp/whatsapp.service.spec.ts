@@ -14,7 +14,20 @@ describe('WhatsappService', () => {
     ),
   );
   const findByPhone = jest.fn().mockResolvedValue({ id: 'client-1' });
-  const product = { id: 'product-1', name: 'Tomate', folio: 'P1' };
+  const product = {
+    id: 'product-1',
+    name: 'Prueba Manzana roja – Primera',
+    folio: 'P0007',
+  };
+  const orderCatalog = [
+    ...Array.from({ length: 25 }, (_, index) => ({
+      id: `product-${index + 2}`,
+      name: `Producto ${index + 2}`,
+      folio: `P${index + 2}`,
+    })),
+    product,
+  ];
+  const listOrderCatalog = jest.fn().mockResolvedValue(orderCatalog);
   const createOrder = jest.fn().mockResolvedValue({ id: 'order-1' });
   const interpretMessage = jest.fn<
     ReturnType<AiService['interpretMessage']>,
@@ -26,7 +39,7 @@ describe('WhatsappService', () => {
     interpretMessage.mockResolvedValue({
       intent: 'CREATE_ORDER',
       confidence: 1,
-      extractedData: { items: [{ product_id: product.id, quantity: 5 }] },
+      extractedData: { items: [{ product_id: product.id, quantity: 1 }] },
       replyText: 'Pedido recibido',
       provider: 'openai',
     });
@@ -46,7 +59,7 @@ describe('WhatsappService', () => {
         findOne: jest.fn().mockResolvedValue({ id: 'client-1' }),
       } as never,
       {
-        findAll: jest.fn().mockResolvedValue([product]),
+        listOrderCatalog,
         findOne: jest.fn().mockResolvedValue(product),
       } as never,
       { create: createOrder } as never,
@@ -133,7 +146,9 @@ describe('WhatsappService', () => {
       (phoneNumberId) => ({
         value: {
           metadata: { phone_number_id: phoneNumberId },
-          messages: [{ from: '5215551234567', text: { body: 'tomate 5' } }],
+          messages: [
+            { from: '5215551234567', text: { body: 'Manzana rojo 1k' } },
+          ],
         },
       }),
     );
@@ -150,6 +165,13 @@ describe('WhatsappService', () => {
 
     expect(findByPhone).toHaveBeenCalledTimes(1);
     expect(findByPhone).toHaveBeenCalledWith('525551234567', 'org-1');
+    expect(listOrderCatalog).toHaveBeenCalledWith('org-1');
+    expect(interpretMessage).toHaveBeenCalledWith('Manzana rojo 1k', {
+      channel: 'whatsapp',
+      from: '525551234567',
+      clientId: 'client-1',
+      products: orderCatalog,
+    });
     expect(createOrder).toHaveBeenCalledTimes(1);
     expect(createOrder).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -157,6 +179,7 @@ describe('WhatsappService', () => {
         client_id: 'client-1',
         status: 'PENDING_REVIEW',
         origin: 'WHATSAPP',
+        items: [{ product_id: product.id, quantity: 1, unit_price: 0 }],
       }),
       'org-1',
     );
