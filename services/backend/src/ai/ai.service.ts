@@ -51,6 +51,7 @@ export class AiService {
       'https://api.openai.com/v1';
 
     if (!apiKey) {
+      this.logger.warn('OpenAI fallback: OPENAI_API_KEY is not configured');
       return this.buildHeuristicInterpretation(message, context, 'openai');
     }
 
@@ -83,11 +84,19 @@ Respond with ONLY a JSON object with these keys:
       }),
     });
 
+    if (!response.ok) {
+      this.logger.warn(`OpenAI fallback: HTTP ${response.status}`);
+      return this.buildHeuristicInterpretation(message, context, 'openai');
+    }
+
     const data = (await response.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
 
     const content = data.choices?.[0]?.message?.content;
+    if (!content) {
+      this.logger.warn('OpenAI fallback: response has no message content');
+    }
 
     return this.parseModelResponse(content, message, context, 'openai');
   }
@@ -203,7 +212,7 @@ Respond with ONLY a raw JSON object (no markdown, no code fences) with these key
         confidence: 0.72,
         extractedData: { rawText: message, ...context },
         replyText:
-          'Perfecto. Ya recibimos tu pedido y lo estamos procesando para confirmarte precios y disponibilidad.',
+          'Por el momento no pude identificar los productos y las cantidades de tu pedido.',
         provider,
       };
     }

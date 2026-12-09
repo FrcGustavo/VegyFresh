@@ -180,31 +180,42 @@ export class WhatsappService {
       );
     }
 
-    if (hasIntent && hasClient && hasItems) {
-      await this.createOrderFromInterpretation(
+    let replyText = interpretation.replyText;
+    if (hasIntent && !hasClient) {
+      replyText =
+        'No pude asociar este número con un cliente para registrar el pedido.';
+    } else if (hasIntent && !hasItems) {
+      replyText =
+        'No pude registrar tu pedido. Indícame el nombre o folio de cada producto y la cantidad con su unidad.';
+    } else if (hasIntent && client) {
+      const created = await this.createOrderFromInterpretation(
         client.id,
         interpretation.extractedData,
         assignment,
       );
+      if (!created) {
+        replyText =
+          'No pude registrar tu pedido. Por favor, inténtalo de nuevo.';
+      }
     }
 
-    await this.sendTextMessage(phone, interpretation.replyText);
+    await this.sendTextMessage(phone, replyText);
   }
 
   private async createOrderFromInterpretation(
     clientId: string,
     extractedData: Record<string, unknown>,
     { organizationId, botUserId }: WhatsappOrderAssignment,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const rawItems = extractedData.items as Array<{
       product_id: string;
       quantity: number;
     }>;
 
-    const validRaw = rawItems.filter((i) => i.product_id && i.quantity > 0);
+    const validRaw = rawItems.filter((i) => i?.product_id && i.quantity > 0);
     if (validRaw.length === 0) {
       this.logger.warn('[order:create] No valid items extracted — skipping');
-      return;
+      return false;
     }
 
     // Load client with its price list
@@ -256,7 +267,7 @@ export class WhatsappService {
       this.logger.warn(
         '[order:create] No products resolved from DB — skipping',
       );
-      return;
+      return false;
     }
 
     try {
@@ -273,10 +284,12 @@ export class WhatsappService {
       this.logger.log(
         `[order:create] ✅ Draft order created id=${order.id} items=${items.length}`,
       );
+      return true;
     } catch (err) {
       this.logger.error(
         `[order:create] ❌ Failed to create order: ${String(err)}`,
       );
+      return false;
     }
   }
 

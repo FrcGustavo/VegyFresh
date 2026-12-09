@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac } from 'node:crypto';
+import { AiService } from 'src/ai/ai.service';
 import { WhatsappService } from 'src/whatsapp/whatsapp.service';
 
 describe('WhatsappService', () => {
@@ -14,9 +16,20 @@ describe('WhatsappService', () => {
   const findByPhone = jest.fn().mockResolvedValue({ id: 'client-1' });
   const product = { id: 'product-1', name: 'Tomate', folio: 'P1' };
   const createOrder = jest.fn().mockResolvedValue({ id: 'order-1' });
+  const interpretMessage = jest.fn<
+    ReturnType<AiService['interpretMessage']>,
+    Parameters<AiService['interpretMessage']>
+  >();
 
   beforeEach(() => {
     jest.clearAllMocks();
+    interpretMessage.mockResolvedValue({
+      intent: 'CREATE_ORDER',
+      confidence: 1,
+      extractedData: { items: [{ product_id: product.id, quantity: 5 }] },
+      replyText: 'Pedido recibido',
+      provider: 'openai',
+    });
     service = new WhatsappService(
       {
         whatsapp: {
@@ -27,13 +40,7 @@ describe('WhatsappService', () => {
           appSecret: 'secret',
         },
       } as never,
-      {
-        interpretMessage: jest.fn().mockResolvedValue({
-          intent: 'CREATE_ORDER',
-          extractedData: { items: [{ product_id: product.id, quantity: 5 }] },
-          replyText: 'Pedido recibido',
-        }),
-      } as never,
+      { interpretMessage } as never,
       {
         findByPhone,
         findOne: jest.fn().mockResolvedValue({ id: 'client-1' }),
@@ -44,6 +51,50 @@ describe('WhatsappService', () => {
       } as never,
       { create: createOrder } as never,
       { findAssignment } as never,
+    );
+  });
+
+  it('asks for order details when the OpenAI fallback extracts no items', async () => {
+    const config = {
+      get: (key: string) => (key === 'AI_PROVIDER' ? 'openai' : undefined),
+    } as ConfigService;
+    const ai = new AiService(config);
+    interpretMessage.mockImplementationOnce((message, context) =>
+      ai.interpretMessage(message, context),
+    );
+    const send = jest.spyOn(service, 'sendTextMessage').mockResolvedValue({
+      sent: true,
+    });
+    const payload = {
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                metadata: { phone_number_id: 'test-number' },
+                messages: [
+                  {
+                    from: '5215551234567',
+                    text: {
+                      body: 'Pedido\nJitomate 10k\nCebolla 5k\nMango 3 k\nHaba seca 1k',
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const rawBody = JSON.stringify(payload);
+    const signature = `sha256=${createHmac('sha256', 'secret').update(rawBody).digest('hex')}`;
+
+    await service.handleWebhook(payload, signature, rawBody);
+
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith(
+      '525551234567',
+      expect.stringContaining('No pude registrar tu pedido'),
     );
   });
 
