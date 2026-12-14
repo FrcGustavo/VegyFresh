@@ -25,10 +25,6 @@ export default registerAs('config', () => {
       model: process.env.AI_MODEL,
       openAiApiKey: process.env.OPENAI_API_KEY,
       openAiBaseUrl: process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1',
-      geminiApiKey: process.env.GEMINI_API_KEY,
-      geminiBaseUrl:
-        process.env.GEMINI_BASE_URL ??
-        'https://generativelanguage.googleapis.com/v1beta',
     },
     s3: {
       region: process.env.AWS_S3_REGION,

@@ -23,16 +23,16 @@ export class SeedOrchestrator {
     const initial = await this.repository.snapshot();
 
     logStep("Asegurando roles y 5 usuarios");
-    const identity = await new RolesUsersSeeder(
-      this.repository,
-      this.config,
-    ).run(initial.roles, initial.users);
+    const identity = await new RolesUsersSeeder(this.repository).run(
+      initial.roles,
+      initial.users,
+    );
 
     logStep("Asegurando 50 proveedores y 200 productos");
-    const catalog = await new SuppliersProductsSeeder(
-      this.repository,
-      this.config,
-    ).run(initial.suppliers, initial.products);
+    const catalog = await new SuppliersProductsSeeder(this.repository).run(
+      initial.suppliers,
+      initial.products,
+    );
 
     logStep("Asegurando 5 listas, 1,000 precios y 50 clientes");
     const commercial = await new PricesClientsSeeder(

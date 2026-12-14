@@ -1,5 +1,4 @@
 import type { Role, User } from "@vegyfresh/api-client";
-import type { SeedConfig } from "../config/seed-config.js";
 import {
   ADMIN_PERMISSIONS,
   OPERATOR_PERMISSIONS,
@@ -9,10 +8,7 @@ import type { SeedRepository } from "../repositories/seed.repository.js";
 import { mapConcurrent } from "../utils/concurrency.js";
 
 export class RolesUsersSeeder {
-  constructor(
-    private readonly repository: SeedRepository,
-    private readonly config: SeedConfig,
-  ) {}
+  constructor(private readonly repository: SeedRepository) {}
 
   async run(existingRoles: Role[], existingUsers: User[]) {
     const roles = [...existingRoles];
@@ -29,9 +25,10 @@ export class RolesUsersSeeder {
       existingUsers.map((user) => [user.email, user]),
     );
     const seeds = createUserSeeds();
+    // Wait for each user to be saved before the API generates the next folio.
     const users = await mapConcurrent(
       seeds,
-      this.config.concurrency,
+      1,
       async (seed) => {
         const role = roleByName.get(seed.roleName);
         if (!role) throw new Error(`No se encontró el rol ${seed.roleName}`);

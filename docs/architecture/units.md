@@ -11,6 +11,7 @@ consuming shared packages through explicit relative links and public exports.
 | `services/backend` | Nest API, persistence and migrations |
 | `services/microsip-sync` | Portable .NET 10 WhatsApp order synchronization, SQLite recovery, simulator and separate Windows x86 Microsip bridge |
 | `clients/api-client` | Shared client and generated OpenAPI contract |
+| `jobs/get-admin-token` | Local Auth0 login and access token exchange |
 | `jobs/seed-api` | Finite API seed job |
 
 Applications use domain, application, infrastructure and presentation areas.

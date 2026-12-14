@@ -21,10 +21,17 @@ export async function main() {
 
 main().catch((error: unknown) => {
   console.error("\n[seed] Error ejecutando seed");
-  console.error(error instanceof Error ? error.message : error);
-  const cause = error instanceof Error ? error.cause : null;
-  if (cause instanceof ApiClientError) {
-    console.error(`[seed] HTTP ${cause.status}`, cause.payload);
+  const apiError =
+    error instanceof ApiClientError
+      ? error
+      : error instanceof Error
+        ? error.cause
+        : undefined;
+  if (error !== apiError) {
+    console.error(error instanceof Error ? error.message : error);
+  }
+  if (apiError instanceof ApiClientError) {
+    console.error(`[seed] HTTP ${apiError.status} - ${apiError.message}`);
   }
   process.exitCode = 1;
 });
