@@ -4,13 +4,6 @@ import { ConfigService } from '@nestjs/config';
 const PRODUCT_MATCHING_INSTRUCTIONS = `The catalog is in context.products, with fields id, name, and folio.
 Use an exact folio when supplied. Otherwise match by name, allowing minor spelling and Spanish gender or number differences (for example, "manzana rojo" and "manzana roja"). A catalog name may include an extra prefix or grade (such as "Prueba" or "Primera"). Use the unique matching product and keep requested varietal details such as color. If multiple products still match, ask which folio or variant the customer wants. Use the selected catalog entry's id as product_id.`;
 
-function describeItems(value: unknown): string {
-  if (Array.isArray(value)) return `array(${value.length})`;
-  if (value === undefined) return 'missing';
-  if (value === null) return 'null';
-  return typeof value;
-}
-
 export interface AiInterpretation {
   intent: string;
   confidence: number;
@@ -29,25 +22,21 @@ export class AiService {
     message: string,
     context: Record<string, unknown> = {},
   ): Promise<AiInterpretation> {
-    const provider =
-      this.configService.get<string>('AI_PROVIDER')?.toLowerCase() ??
-      'heuristic';
-
-    try {
-      if (provider === 'openai') {
-        return await this.callOpenAi(message, context);
-      }
-
-      if (provider === 'gemini') {
-        return await this.callGemini(message, context);
-      }
-    } catch (error) {
-      this.logger.warn(
-        `AI provider ${provider} failed, using heuristic fallback: ${String(error)}`,
-      );
+    const provider = this.configService
+      .get<string>('AI_PROVIDER')
+      ?.toLowerCase();
+    if (provider !== 'openai') {
+      return this.buildHeuristicInterpretation(message, context, 'heuristic');
     }
 
-    return this.buildHeuristicInterpretation(message, context, provider);
+    try {
+      return await this.callOpenAi(message, context);
+    } catch (error) {
+      this.logger.warn(
+        `OpenAI failed, using heuristic fallback: ${String(error)}`,
+      );
+      return this.buildHeuristicInterpretation(message, context, 'openai');
+    }
   }
 
   private async callOpenAi(
@@ -98,95 +87,24 @@ Respond with ONLY a JSON object with these keys:
     }
 
     const data = (await response.json()) as {
-      choices?: Array<{
-        message?: { content?: string };
-        finish_reason?: unknown;
-      }>;
+      choices?: Array<{ message?: { content?: string } }>;
     };
 
-    const choice = data.choices?.[0];
-    const content = choice?.message?.content;
+    const content = data.choices?.[0]?.message?.content;
     if (!content) {
       this.logger.warn('OpenAI fallback: response has no message content');
     }
 
-    const requestId = response.headers.get('x-request-id') ?? '';
-    const finishReason =
-      typeof choice?.finish_reason === 'string' ? choice.finish_reason : '';
-    const diagnostic = `requestId=${/^req_[a-zA-Z0-9]{1,80}$/.test(requestId) ? requestId : 'none'} finishReason=${/^(stop|length|content_filter|tool_calls|function_call)$/.test(finishReason) ? finishReason : 'unknown'}`;
-    return this.parseModelResponse(
-      content,
-      message,
-      context,
-      'openai',
-      diagnostic,
-    );
-  }
-
-  private async callGemini(
-    message: string,
-    context: Record<string, unknown>,
-  ): Promise<AiInterpretation> {
-    const apiKey = this.configService.get<string>('GEMINI_API_KEY');
-    const model =
-      this.configService.get<string>('AI_MODEL') ?? 'gemini-1.5-flash';
-    const baseUrl =
-      this.configService.get<string>('GEMINI_BASE_URL') ??
-      'https://generativelanguage.googleapis.com/v1beta';
-
-    if (!apiKey) {
-      return this.buildHeuristicInterpretation(message, context, 'gemini');
-    }
-
-    const prompt = `You are an order assistant for a produce business. The user message may be in Spanish.
-${PRODUCT_MATCHING_INSTRUCTIONS}
-
-Respond with ONLY a raw JSON object (no markdown, no code fences) with these keys:
-- intent: "CREATE_ORDER" if the user wants to order products, otherwise "GENERAL_QUERY"
-- confidence: number between 0 and 1
-- extractedData: object with key "items" as array of { product_id, quantity } matched from catalog. Empty array if no match.
-- replyText: a brief reply in Spanish confirming the order items found, or asking for clarification if nothing matched.`;
-    const response = await fetch(`${baseUrl}/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              {
-                text: `${prompt}\nmessage=${message}\ncontext=${JSON.stringify(context)}`,
-              },
-            ],
-          },
-        ],
-      }),
-    });
-
-    const data = (await response.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-
-    const content = data.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
-    return this.parseModelResponse(content, message, context, 'gemini');
+    return this.parseModelResponse(content, message, context);
   }
 
   private parseModelResponse(
     content: string | undefined,
     message: string,
     context: Record<string, unknown>,
-    provider: string,
-    diagnostic?: string,
   ): AiInterpretation {
     if (!content) {
-      return this.buildHeuristicInterpretation(message, context, provider);
+      return this.buildHeuristicInterpretation(message, context, 'openai');
     }
 
     // Strip markdown code fences if the model wrapped its response in ```json ... ```
@@ -196,20 +114,7 @@ Respond with ONLY a raw JSON object (no markdown, no code fences) with these key
       .trim();
 
     try {
-      const parsed = JSON.parse(stripped) as Partial<AiInterpretation> & {
-        items?: unknown;
-        extracted_data?: { items?: unknown };
-      };
-      const items = parsed.extractedData?.items;
-      if (
-        diagnostic &&
-        parsed.intent === 'CREATE_ORDER' &&
-        !(Array.isArray(items) && items.length > 0)
-      ) {
-        this.logger.warn(
-          `[openai:order-extraction] ${diagnostic} extractedData.items=${describeItems(items)} root.items=${describeItems(parsed.items)} extracted_data.items=${describeItems(parsed.extracted_data?.items)}`,
-        );
-      }
+      const parsed = JSON.parse(stripped) as Partial<AiInterpretation>;
       return {
         intent: parsed.intent ?? 'GENERAL_QUERY',
         confidence:
@@ -218,7 +123,7 @@ Respond with ONLY a raw JSON object (no markdown, no code fences) with these key
         replyText:
           parsed.replyText ??
           'Gracias por tu mensaje. En breve te confirmamos detalles.',
-        provider,
+        provider: 'openai',
       };
     } catch {
       return {
@@ -226,7 +131,7 @@ Respond with ONLY a raw JSON object (no markdown, no code fences) with these key
         confidence: 0.65,
         extractedData: {},
         replyText: content,
-        provider,
+        provider: 'openai',
       };
     }
   }

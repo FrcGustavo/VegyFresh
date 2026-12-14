@@ -6,7 +6,7 @@ import {
   Inject,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { createHash, createHmac, timingSafeEqual } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { AiService } from '../ai/ai.service';
 import { ClientsService } from '../clients/clients.service';
 import { ProductsService } from '../catalog/products/products.service';
@@ -20,7 +20,6 @@ import {
 } from './whatsapp-order-settings.service';
 
 type MetaMessage = {
-  id?: string;
   from: string;
   text?: { body?: string };
 };
@@ -77,40 +76,25 @@ export class WhatsappService {
     rawBody?: string,
   ): Promise<void> {
     const signatureFailure = this.getSignatureFailure(signature, rawBody);
-    const webhook = payload as MetaWebhookPayload | null | undefined;
-    const messageRef = this.getMessageReference(
-      webhook?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id,
-    );
     if (signatureFailure) {
       this.logger.warn(
-        `[webhook:incoming] Invalid signature httpStatus=401 reason=${signatureFailure} messageRef=${messageRef}`,
+        `[webhook:incoming] Invalid signature httpStatus=401 reason=${signatureFailure}`,
       );
       throw new UnauthorizedException('Invalid webhook signature');
     }
 
-    const events = this.extractMessageEvents(payload);
-    this.logger.log(
-      `[webhook:incoming] Signature verified messageEvents=${events.length} messageRef=${messageRef}`,
-    );
-
-    for (const value of events) {
-      const receivingNumberId = value.metadata?.phone_number_id;
-      const assignment =
-        await this.orderSettings.findAssignment(receivingNumberId);
+    for (const value of this.extractMessageEvents(payload)) {
+      const assignment = await this.orderSettings.findAssignment(
+        value.metadata?.phone_number_id,
+      );
       if (!assignment) {
-        const { phoneNumberId } = this.appConfig.whatsapp;
-        this.logger.warn(
-          `[webhook:incoming] No WhatsApp assignment configuredPhoneNumberId=${this.getLogPhoneNumberId(phoneNumberId)} receivingPhoneNumberId=${this.getLogPhoneNumberId(receivingNumberId)} receivingNumberMatches=${!!phoneNumberId && receivingNumberId === phoneNumberId} messageRef=${this.getMessageReference(value.messages?.[0]?.id)}`,
-        );
+        this.logger.warn('[webhook:incoming] No WhatsApp assignment');
         continue;
       }
 
       for (const message of value.messages ?? []) {
         const incomingText = message.text?.body?.trim();
-        if (!incomingText) {
-          this.logger.log('[webhook:incoming] Skipped message without text');
-          continue;
-        }
+        if (!incomingText) continue;
 
         await this.processMessage(
           this.normalizePhone(message.from),
@@ -119,23 +103,6 @@ export class WhatsappService {
         );
       }
     }
-  }
-
-  private getMessageReference(messageId: unknown): string {
-    // Rejected requests are untrusted, so log only a bounded fingerprint.
-    if (
-      typeof messageId !== 'string' ||
-      !messageId.startsWith('wamid.') ||
-      messageId.length > 256
-    ) {
-      return 'none';
-    }
-
-    return createHash('sha256').update(messageId).digest('hex').slice(0, 16);
-  }
-
-  private getLogPhoneNumberId(id: unknown): string {
-    return typeof id === 'string' && /^\d{1,32}$/.test(id) ? id : 'unknown';
   }
 
   private async processMessage(
@@ -147,10 +114,6 @@ export class WhatsappService {
     const client = await this.clientsService.findByPhone(phone, organizationId);
     const catalog = await this.productsService.listOrderCatalog(organizationId);
 
-    this.logger.log(
-      `[webhook:incoming] Ready for AI clientFound=${!!client} catalogProducts=${catalog.length}`,
-    );
-
     const interpretation = await this.aiService.interpretMessage(text, {
       channel: 'whatsapp',
       from: phone,
@@ -158,21 +121,11 @@ export class WhatsappService {
       products: catalog,
     });
 
-    this.logger.log(
-      `[webhook:incoming] AI intent=${interpretation.intent} confidence=${interpretation.confidence} provider=${interpretation.provider}`,
-    );
-
     const hasIntent = interpretation.intent === 'CREATE_ORDER';
     const hasClient = !!client;
     const hasItems =
       Array.isArray(interpretation.extractedData?.items) &&
       (interpretation.extractedData.items as unknown[]).length > 0;
-
-    if (!hasIntent || !hasClient || !hasItems) {
-      this.logger.warn(
-        `[order:gate] skipping order — hasIntent=${hasIntent} hasClient=${hasClient} hasItems=${hasItems}`,
-      );
-    }
 
     let replyText = interpretation.replyText;
     if (hasIntent && !hasClient) {
@@ -245,10 +198,6 @@ export class WhatsappService {
         );
         if (match) unit_price = match.price;
       }
-
-      this.logger.log(
-        `[order:create] item product=${product.name} qty=${raw.quantity} unit_price=${unit_price}`,
-      );
 
       items.push({
         product_id: product.id,
@@ -332,10 +281,6 @@ export class WhatsappService {
       );
       return { sent: false, error: message };
     }
-
-    this.logger.log(
-      `[webhook:send] Meta accepted message httpStatus=${response.status}`,
-    );
 
     return {
       sent: true,

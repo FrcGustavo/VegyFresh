@@ -29,6 +29,27 @@ describe('AiService', () => {
     expect(service).toBeDefined();
   });
 
+  it('uses local parsing for unsupported providers even with an OpenAI key', async () => {
+    const settings: Record<string, string> = {
+      AI_PROVIDER: 'unsupported',
+      OPENAI_API_KEY: 'test-key',
+    };
+    jest
+      .spyOn(config, 'get')
+      .mockImplementation((key: string) => settings[key]);
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new Error());
+
+    await expect(
+      service.interpretMessage('Pedido de jitomate'),
+    ).resolves.toMatchObject({
+      intent: 'CREATE_ORDER',
+      provider: 'heuristic',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('extracts order items without setting an unsupported OpenAI temperature', async () => {
     const settings: Record<string, string> = {
       AI_PROVIDER: 'openai',
