@@ -4,11 +4,11 @@ COMPOSE_PROJECT_NAME ?= vegyfresh
 COMPOSE ?= docker compose --project-name "$(COMPOSE_PROJECT_NAME)" --project-directory "$(ROOT)" -f "$(ROOT)/compose.yml"
 UNITS := clients/api-client services/backend apps/frontend apps/portal apps/landing jobs/seed-api
 LINT_UNITS := services/backend apps/frontend apps/portal apps/landing
-TEST_UNITS := clients/api-client apps/frontend apps/portal apps/landing jobs/seed-api
+TEST_UNITS := clients/api-client apps/frontend apps/portal apps/landing jobs/seed-api jobs/get-admin-token
 .DEFAULT_GOAL := help
 .PHONY: help install build lint check-types test check contract
 help:
-	@printf '%s\n' 'Targets: install build lint check-types test check contract dev up down logs ps compose-config frontend portal backend seed test-runtime test-runtime-frontend test-runtime-portal test-e2e test-images'
+	@printf '%s\n' 'Targets: install build lint check-types test check contract dev up down logs ps compose-config frontend portal backend seed token test-runtime test-runtime-frontend test-runtime-portal test-e2e test-images'
 install:
 	$(TOOLS) true
 build:
@@ -29,7 +29,7 @@ check:
 contract:
 	$(TOOLS_COMPOSE) run --build --rm --no-deps -w /repo/clients/api-client tools pnpm run check:contract
 
-.PHONY: dev up down logs ps compose-config frontend portal backend seed test-runtime test-runtime-frontend test-runtime-portal test-e2e test-images
+.PHONY: dev up down logs ps compose-config frontend portal backend seed token test-runtime test-runtime-frontend test-runtime-portal test-e2e test-images
 dev:
 	$(COMPOSE) up --build
 up:
@@ -48,6 +48,8 @@ frontend portal:
 	$(COMPOSE) up --build $@
 seed:
 	$(MAKE) -C jobs/seed-api run
+token:
+	@$(MAKE) --no-print-directory -C "$(ROOT)/jobs/get-admin-token" run
 test-runtime:
 	$(TOOLS) sh -c 'node --test infrastructure/tooling/smoke-config.test.mjs && (cd /repo/apps/frontend && pnpm run test:start) && (cd /repo/apps/portal && pnpm run test:start)'
 test-runtime-frontend:

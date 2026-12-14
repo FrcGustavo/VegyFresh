@@ -10,6 +10,7 @@ VegyFresh is a monorepo for an administrator application, customer portal and te
 | `services/backend` | NestJS API and PostgreSQL integration |
 | `services/microsip-sync` | Local order synchronizer with durable history and Microsip simulator |
 | `clients/api-client` | Shared API client and generated contract |
+| `jobs/get-admin-token` | [Admin access token command](jobs/get-admin-token/README.md) |
 | `jobs/seed-api` | Finite API seed |
 
 ## Checks
