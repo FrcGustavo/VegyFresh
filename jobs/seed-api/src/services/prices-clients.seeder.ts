@@ -79,9 +79,10 @@ export class PricesClientsSeeder {
     const existingClientByPhone = new Map(
       existingClients.map((value) => [value.phone_number, value]),
     );
+    // Concurrent client requests can allocate the same folio.
     const clients = await mapConcurrent(
       createClientSeeds(),
-      this.config.concurrency,
+      1,
       async (seed) => {
         const priceListId = listIdByName.get(seed.priceListName);
         if (!priceListId)

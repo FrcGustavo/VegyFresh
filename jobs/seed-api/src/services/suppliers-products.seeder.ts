@@ -1,5 +1,4 @@
 import type { Product, Supplier } from "@vegyfresh/api-client";
-import type { SeedConfig } from "../config/seed-config.js";
 import {
   createProductSeeds,
   createSupplierSeeds,
@@ -8,19 +7,17 @@ import type { SeedRepository } from "../repositories/seed.repository.js";
 import { mapConcurrent } from "../utils/concurrency.js";
 
 export class SuppliersProductsSeeder {
-  constructor(
-    private readonly repository: SeedRepository,
-    private readonly config: SeedConfig,
-  ) {}
+  constructor(private readonly repository: SeedRepository) {}
 
   async run(existingSuppliers: Supplier[], existingProducts: Product[]) {
     const supplierByName = new Map(
       existingSuppliers.map((value) => [value.name, value]),
     );
     const supplierSeeds = createSupplierSeeds();
+    // The API calculates each new folio from the records already saved.
     const suppliers = await mapConcurrent(
       supplierSeeds,
-      this.config.concurrency,
+      1,
       async (seed) => {
         const existing = supplierByName.get(seed.name);
         if (!existing) {
@@ -52,7 +49,7 @@ export class SuppliersProductsSeeder {
     const productSeeds = createProductSeeds();
     const products = await mapConcurrent(
       productSeeds,
-      this.config.concurrency,
+      1,
       async (seed) => {
         const supplier = supplierByKey.get(seed.supplierKey);
         if (!supplier)

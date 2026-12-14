@@ -14,10 +14,72 @@ import type {
 } from "@vegyfresh/api-client";
 import type { SeedConfig } from "../config/seed-config.js";
 import { TARGETS } from "../domain/constants.js";
+import { basicProduce } from "../domain/basic-produce.js";
+import { loadBasicProduce } from "../load-basic-produce.js";
 import { SeedRepository } from "../repositories/seed.repository.js";
 import { SeedOrchestrator } from "../services/seed-orchestrator.js";
 
 const now = "2025-01-01T00:00:00.000Z";
+
+test("the produce loader previews, resumes a partial load, and preserves existing prices", async () => {
+  const fake = new FakeApi();
+  const list = await fake.priceLists.create({ name: "Lista local" });
+  const supplier = await fake.suppliers.create({ name: "Mercado" });
+  const first = await fake.products.create({
+    name: basicProduce[0].name,
+    supplier_id: supplier.id,
+    stock: 12,
+    unit: basicProduce[0].unit,
+  });
+  await fake.productPrices.create({
+    product_id: first.id,
+    price_list_id: list.id,
+    price: 123,
+  });
+
+  let interrupt = true;
+  const api = {
+    products: {
+      ...fake.products,
+      getAll: async ({ limit, offset }: { limit: string; offset: string }) =>
+        fake.state.products.slice(Number(offset), Number(offset) + Number(limit)),
+    },
+    priceLists: { get: async () => list },
+    suppliers: { get: async () => supplier },
+    productPrices: {
+      ...fake.productPrices,
+      create: async (input: Parameters<typeof fake.productPrices.create>[0]) => {
+        if (interrupt) {
+          interrupt = false;
+          throw new Error("Interrupción simulada al guardar el precio");
+        }
+        return fake.productPrices.create(input);
+      },
+    },
+  } as unknown as ApiClient;
+  const target = { priceListId: list.id, supplierId: supplier.id };
+
+  assert.equal(basicProduce.length, 100);
+  assert.equal(new Set(basicProduce.map(({ name }) => name)).size, 100);
+  assert.ok(basicProduce.every(({ price }) => price > 0));
+  const preview = await loadBasicProduce(api, { ...target, apply: false });
+  assert.equal(preview.productosNuevos, 99);
+  assert.equal(preview.preciosNuevos, 99);
+  assert.equal(fake.state.products.length, 1);
+
+  await assert.rejects(loadBasicProduce(api, { ...target, apply: true }), /Manzana verde/);
+  assert.equal(fake.state.products.length, 2);
+  assert.equal(fake.state.prices.length, 1);
+
+  await loadBasicProduce(api, { ...target, apply: true });
+  const repeated = await loadBasicProduce(api, { ...target, apply: true });
+  assert.equal(repeated.productosNuevos, 0);
+  assert.equal(repeated.preciosNuevos, 0);
+  assert.equal(fake.state.products.length, 100);
+  assert.equal(fake.state.prices.length, 100);
+  assert.equal(fake.state.prices[0].price, 123);
+  assert.equal(first.stock, 12);
+});
 
 class FakeApi {
   private sequence = 0;
@@ -276,6 +338,27 @@ class FakeApi {
 
 test("el flujo completo es idempotente y respeta las relaciones", async () => {
   const fake = new FakeApi();
+  function requireSerialWrites<Input, Output>(
+    resource: string,
+    create: (input: Input) => Promise<Output>,
+  ) {
+    let saving = false;
+    return async (input: Input) => {
+      assert.equal(saving, false, `El API asignaría un folio duplicado a ${resource}`);
+      saving = true;
+      try {
+        await Promise.resolve();
+        return await create(input);
+      } finally {
+        saving = false;
+      }
+    };
+  }
+  fake.users.create = requireSerialWrites("usuarios", fake.users.create);
+  fake.suppliers.create = requireSerialWrites("proveedores", fake.suppliers.create);
+  fake.products.create = requireSerialWrites("productos", fake.products.create);
+  fake.clients.create = requireSerialWrites("clientes", fake.clients.create);
+
   const config: SeedConfig = {
     baseUrl: "http://test",
     token: "token",
