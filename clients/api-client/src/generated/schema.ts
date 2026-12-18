@@ -1110,17 +1110,35 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        WhatsappSignupConfigDto: {
+            appId: string;
+            configId: string;
+            apiVersion: string;
+        };
         WhatsappOrderSettingsDto: {
             available: boolean;
             activationRequired: boolean;
             /** Format: uuid */
             botUserId: string | null;
             botUserName: string | null;
+            signup?: components["schemas"]["WhatsappSignupConfigDto"];
+            connectedPhoneNumberId?: string;
+            displayPhoneNumber?: string;
+            /** Format: date-time */
+            tokenExpiresAt?: string;
+            reauthorizationRequired?: boolean;
+        };
+        WhatsappSignupDto: {
+            code: string;
+            /** Format: uuid */
+            organizationId: string;
+            businessAccountId: string;
+            phoneNumberId: string;
         };
         UpdateWhatsappOrderSettingsDto: {
             /** Format: uuid */
             botUserId?: string;
-            verifyToken?: string;
+            signup?: components["schemas"]["WhatsappSignupDto"];
         };
         CreateWhatsappDto: {
             /** @example 5491122334455 */

@@ -65,7 +65,13 @@ export class WhatsappController {
   @ApiOkResponse({ type: WhatsappOrderSettingsDto })
   updateOrderSettings(
     @CurrentUser() user: AuthenticatedUser,
-    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+    @Body(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    )
     input: UpdateWhatsappOrderSettingsDto,
   ) {
     return this.orderSettings.save(user, input);
@@ -111,7 +117,13 @@ export class WhatsappController {
 
   @Post('send')
   @ApiOperation({ summary: 'Send a direct WhatsApp message through Meta API' })
-  sendMessage(@Body() body: CreateWhatsappDto) {
-    return this.whatsappService.sendTextMessage(body.to, body.text);
+  async sendMessage(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: CreateWhatsappDto,
+  ) {
+    const assignment = await this.orderSettings.findOrganizationAssignment(
+      user.org_id,
+    );
+    return this.whatsappService.sendTextMessage(body.to, body.text, assignment);
   }
 }
