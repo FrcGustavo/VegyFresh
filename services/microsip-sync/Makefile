@@ -1,6 +1,7 @@
 .DEFAULT_GOAL := help
 UNIT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-DOTNET := docker run --rm -v "$(UNIT):/src" -v vegyfresh-dotnet-nuget:/root/.nuget -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet
+DOTNET_CONTAINER := docker run --rm -v "$(UNIT):/src" -v vegyfresh-dotnet-nuget:/root/.nuget -w /src mcr.microsoft.com/dotnet/sdk:10.0
+DOTNET := $(DOTNET_CONTAINER) dotnet
 CLI := dotnet/Cli/Microsip.Sync.csproj
 TESTS := dotnet/Tests/Microsip.Sync.Tests.csproj
 HOST := dotnet/NativeHost/Microsip.NativeHost.csproj
@@ -28,12 +29,18 @@ publish-windows: publish-desktop-windows
 	$(DOTNET) publish $(CLI) -c Release -r win-x86 --self-contained true -o /src/artifacts/win-x86/sync
 	$(DOTNET) publish $(HOST) -c Release -o /src/artifacts/win-x86/native
 	$(DOTNET) publish diagnostic/Microsip.Diagnostic.csproj -c Release -o /src/artifacts/win-x86/diagnostic
+# The host needs to write and clean up the staging directory after Docker publishes into it.
 publish-desktop-windows:
 	mkdir -p "$(UNIT)/artifacts/win-x86"
 	@cd "$(UNIT)" && set -eu; \
 		stage=$$(mktemp -d artifacts/win-x86/.desktop.XXXXXX); \
 		trap 'rm -rf "$$stage"' EXIT; \
-		$(DOTNET) publish $(DESKTOP) -c Release -r win-x86 --self-contained true -o "/src/$$stage/app"; \
+		mkdir "$$stage/app"; \
+		$(DOTNET_CONTAINER) sh -c ' \
+			status=0; \
+			dotnet publish "$$1" -c Release -r win-x86 --self-contained true -o "$$2" || status=$$?; \
+			chown -R "$$3" "$$2" && exit "$$status"' \
+			sh "$(DESKTOP)" "/src/$$stage/app" "$$(id -u):$$(id -g)"; \
 		cp catalog-import.example.json catalog-snapshot.example.json README.md "$$stage/app/"; \
 		(cd "$$stage/app" && zip -qr ../Microsip.Sync.Desktop-win-x86.zip .); \
 		mv "$$stage/Microsip.Sync.Desktop-win-x86.zip" artifacts/win-x86/
