@@ -4598,6 +4598,25 @@
           "message"
         ]
       },
+      "WhatsappSignupConfigDto": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "configId": {
+            "type": "string"
+          },
+          "apiVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appId",
+          "configId",
+          "apiVersion"
+        ]
+      },
       "WhatsappOrderSettingsDto": {
         "type": "object",
         "properties": {
@@ -4615,6 +4634,22 @@
           "botUserName": {
             "type": "string",
             "nullable": true
+          },
+          "signup": {
+            "$ref": "#/components/schemas/WhatsappSignupConfigDto"
+          },
+          "connectedPhoneNumberId": {
+            "type": "string"
+          },
+          "displayPhoneNumber": {
+            "type": "string"
+          },
+          "tokenExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reauthorizationRequired": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -4624,6 +4659,31 @@
           "botUserName"
         ]
       },
+      "WhatsappSignupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "businessAccountId": {
+            "type": "string"
+          },
+          "phoneNumberId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "organizationId",
+          "businessAccountId",
+          "phoneNumberId"
+        ]
+      },
       "UpdateWhatsappOrderSettingsDto": {
         "type": "object",
         "properties": {
@@ -4631,9 +4691,8 @@
             "type": "string",
             "format": "uuid"
           },
-          "verifyToken": {
-            "type": "string",
-            "writeOnly": true
+          "signup": {
+            "$ref": "#/components/schemas/WhatsappSignupDto"
           }
         }
       },
