@@ -83,18 +83,38 @@ make -C services/backend docker-build
 
 ## WhatsApp Webhook Integration
 
-Run the database migrations, then open **Configuración → WhatsApp** in the admin
-as an organization owner or an administrator with `organization:manage`.
-The backend takes the organization from the authenticated session. You can
-assign orders to yourself or choose a user in the same organization. An
-unassigned number requires the existing `WHATSAPP_VERIFY_TOKEN` to link it for
-the first time. The app does not store that token in the assignment.
+### Connect a number from the admin app
 
-The assignment is saved against the backend's `WHATSAPP_PHONE_NUMBER_ID`.
-Incoming signed webhook messages must match that receiving number. The Meta
-webhook, access token, app secret, and API version still use the existing
-backend environment variables.
+Configure the Meta app as a Tech Provider with Facebook Login for Business and a
+WhatsApp Embedded Signup configuration for the standard Cloud API flow. Allow
+the admin app's HTTPS domain in Meta. Request `business_management`,
+`whatsapp_business_management` and `whatsapp_business_messaging`. Configure the
+WhatsApp callback and its
+`messages` and `account_update` fields. Meta may require the customer's
+payment method before outbound messaging. See the
+[Embedded Signup implementation guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/implementation).
 
-Existing installations can keep the legacy `WHATSAPP_ORGANIZATION_ID` and
-`WHATSAPP_BOT_USER_ID` until they save the assignment in the admin. The saved
-assignment takes precedence. Remove the two legacy variables after saving.
+Set `META_APP_ID`, `META_WHATSAPP_SIGNUP_CONFIG_ID`, `META_APP_SECRET`,
+`WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_CREDENTIAL_KEY` on the API. These values
+configure VegyFresh's shared Meta app. The API uses `META_APP_SECRET` to exchange
+authorization codes and validate webhook signatures. Meta uses
+`WHATSAPP_VERIFY_TOKEN` when verifying the callback URL. Use the same credential
+key on each API replica and store it in the deployment's secret manager as 32
+random bytes encoded in hex. Run the backend migrations.
+
+An organization owner or administrator with `organization:manage` can open
+**Configuración → WhatsApp**, select the person who owns incoming orders, and
+click **Conectar WhatsApp**. Meta handles account and number selection. The API
+verifies that the authorized token can access the selected number, subscribes
+the app to that account, and stores one encrypted credential per organization.
+**Volver a conectar WhatsApp** can authorize the same number or replace it.
+The API checks expiring credentials daily and attempts to renew them during
+the last 14 days. If Meta revokes the credential or it expires, the
+administrator can authorize the connection again from the same screen.
+An organization that previously used a server-managed number must authorize
+it through **Conectar WhatsApp** once to resume webhook processing and replies.
+The existing assignee is preselected if there is a saved assignment.
+
+Run `make -C services/backend test-e2e` to exercise the flow using disposable
+PostgreSQL and simulated Meta responses. A live Meta test uses the shared app
+configuration and the same authorization flow as production.

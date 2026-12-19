@@ -9,7 +9,13 @@ describe('WhatsappService', () => {
   const findAssignment = jest.fn((phoneNumberId?: string) =>
     Promise.resolve(
       phoneNumberId === 'test-number'
-        ? { organizationId: 'org-1', botUserId: 'user-1' }
+        ? {
+            organizationId: 'org-1',
+            botUserId: 'user-1',
+            phoneNumberId,
+            encryptedToken: 'fixture-ciphertext',
+            reauthorizationRequired: false,
+          }
         : null,
     ),
   );
@@ -47,8 +53,6 @@ describe('WhatsappService', () => {
       {
         whatsapp: {
           verifyToken: 'verify-token',
-          accessToken: '',
-          phoneNumberId: '',
           apiVersion: 'v20.0',
           appSecret: 'secret',
         },
@@ -63,7 +67,7 @@ describe('WhatsappService', () => {
         findOne: jest.fn().mockResolvedValue(product),
       } as never,
       { create: createOrder } as never,
-      { findAssignment } as never,
+      { findAssignment, getAccessToken: () => undefined } as never,
     );
   });
 
@@ -77,6 +81,7 @@ describe('WhatsappService', () => {
     );
     const send = jest.spyOn(service, 'sendTextMessage').mockResolvedValue({
       sent: true,
+      providerMessageId: null,
     });
     const payload = {
       entry: [
@@ -108,6 +113,7 @@ describe('WhatsappService', () => {
     expect(send).toHaveBeenCalledWith(
       '525551234567',
       expect.stringContaining('No pude registrar tu pedido'),
+      expect.objectContaining({ phoneNumberId: 'test-number' }),
     );
   });
 

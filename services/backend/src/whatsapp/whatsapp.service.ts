@@ -146,7 +146,7 @@ export class WhatsappService {
       }
     }
 
-    await this.sendTextMessage(phone, replyText);
+    await this.sendTextMessage(phone, replyText, assignment);
   }
 
   private async createOrderFromInterpretation(
@@ -236,23 +236,26 @@ export class WhatsappService {
     }
   }
 
-  async sendTextMessage(to: string, text: string) {
+  async sendTextMessage(
+    to: string,
+    text: string,
+    assignment: WhatsappOrderAssignment | null,
+  ) {
     if (!to || !text) {
       throw new BadRequestException('Both to and text are required');
     }
 
     const normalizedTo = this.normalizePhone(to);
-    const { accessToken, phoneNumberId, apiVersion } = this.appConfig.whatsapp;
-    const version = apiVersion ?? 'v20.0';
+    const accessToken =
+      assignment && this.orderSettings.getAccessToken(assignment);
+    const version = this.appConfig.whatsapp.apiVersion || 'v27.0';
 
-    if (!accessToken || !phoneNumberId) {
-      this.logger.warn(
-        'WHATSAPP_ACCESS_TOKEN or WHATSAPP_PHONE_NUMBER_ID not configured. Message not sent.',
-      );
+    if (!assignment || !accessToken) {
+      this.logger.warn('[webhook:send] No usable WhatsApp credential');
       return { sent: false, skipped: 'missing_credentials' };
     }
 
-    const url = `https://graph.facebook.com/${version}/${phoneNumberId}/messages`;
+    const url = `https://graph.facebook.com/${version}/${assignment.phoneNumberId}/messages`;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -279,6 +282,17 @@ export class WhatsappService {
       this.logger.error(
         `[webhook:send] Meta rejected message httpStatus=${response.status} code=${data.error?.code ?? 'none'} subcode=${data.error?.error_subcode ?? 'none'}`,
       );
+      if (data.error?.code === 190) {
+        await this.orderSettings.flagInvalidToken(assignment).catch(() => {
+          this.logger.warn(
+            'Could not save the WhatsApp reauthorization status',
+          );
+        });
+        return {
+          sent: false,
+          error: 'La credencial de WhatsApp fue rechazada por Meta.',
+        };
+      }
       return { sent: false, error: message };
     }
 

@@ -13,12 +13,11 @@ export default registerAs('config', () => {
     portalSystemUserId: process.env.PORTAL_SYSTEM_USER_ID,
     whatsapp: {
       verifyToken: process.env.WHATSAPP_VERIFY_TOKEN,
-      accessToken: process.env.WHATSAPP_ACCESS_TOKEN,
-      phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID,
+      appId: process.env.META_APP_ID,
+      signupConfigId: process.env.META_WHATSAPP_SIGNUP_CONFIG_ID,
+      encryptionKey: process.env.WHATSAPP_CREDENTIAL_KEY,
       appSecret: process.env.META_APP_SECRET,
       apiVersion: process.env.META_API_VERSION,
-      legacyBotUserId: process.env.WHATSAPP_BOT_USER_ID,
-      legacyOrganizationId: process.env.WHATSAPP_ORGANIZATION_ID,
     },
     ai: {
       provider: process.env.AI_PROVIDER,

@@ -139,18 +139,38 @@ jobs:
         run: make -C services/microsip-sync publish-windows
       - name: Verify 32-bit Windows executables
         run: |
-          set -eu
-          artifacts=services/microsip-sync/artifacts/win-x86
-          for executable in \
-            sync/Microsip.Sync.exe \
-            native/Microsip.NativeHost.exe \
-            diagnostic/Microsip.Diagnostic.exe; do
-            test -s "$artifacts/$executable"
-            file "$artifacts/$executable" | grep -q 'PE32 executable.*Intel 80386'
-          done
-          archive="$artifacts/Microsip.Sync.Desktop-win-x86.zip"
-          test -s "$archive"
-          unzip -p "$archive" Microsip.Sync.Desktop.exe | file - | grep -q 'PE32 executable.*Intel 80386'
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+
+          def verify_x86(executable, name):
+              dos_header = executable.read(64)
+              if len(dos_header) != 64 or dos_header[:2] != b'MZ':
+                  raise SystemExit(f'{name}: invalid DOS header')
+
+              executable.seek(int.from_bytes(dos_header[60:64], 'little'))
+              pe_header = executable.read(26)
+              if len(pe_header) != 26 or pe_header[:4] != b'PE\0\0':
+                  raise SystemExit(f'{name}: invalid PE header')
+
+              machine = int.from_bytes(pe_header[4:6], 'little')
+              magic = int.from_bytes(pe_header[24:26], 'little')
+              if machine != 0x014c or magic != 0x010b:
+                  raise SystemExit(f'{name}: expected PE32 x86, got machine {machine:#06x}, magic {magic:#06x}')
+              print(f'{name}: PE32 x86')
+
+
+          artifacts = Path('services/microsip-sync/artifacts/win-x86')
+          for name in ('sync/Microsip.Sync.exe', 'native/Microsip.NativeHost.exe', 'diagnostic/Microsip.Diagnostic.exe'):
+              with (artifacts / name).open('rb') as executable:
+                  verify_x86(executable, name)
+
+          with ZipFile(artifacts / 'Microsip.Sync.Desktop-win-x86.zip') as archive:
+              name = 'Microsip.Sync.Desktop.exe'
+              with archive.open(name) as executable:
+                  verify_x86(executable, name)
+          PY
 
   seed-api:
     needs: changes

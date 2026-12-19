@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
   Autocomplete,
@@ -9,6 +9,10 @@ import {
   Typography,
 } from "@mui/material";
 import { useWhatsappOrderSettings } from "@/infrastructure/whatsapp/useWhatsappOrderSettings";
+import {
+  loadMetaSdk,
+  startMetaSignup,
+} from "@/infrastructure/whatsapp/embeddedSignup";
 
 type Responsible = { id: string; name: string };
 
@@ -23,7 +27,6 @@ export function WhatsappOrderSettings({
 }) {
   const [search, setSearch] = useState("");
   const [selection, setSelection] = useState<Responsible | null>(null);
-  const [verifyToken, setVerifyToken] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -34,6 +37,29 @@ export function WhatsappOrderSettings({
     canListUsers,
   );
   const current = settings.data;
+  const signup = current?.signup;
+  const [sdk, setSdk] = useState<Awaited<ReturnType<typeof loadMetaSdk>>>();
+  const [sdkError, setSdkError] = useState("");
+  const [sdkAttempt, setSdkAttempt] = useState(0);
+  const signupRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!signup) return;
+    let active = true;
+    void loadMetaSdk(signup).then(
+      (loaded) => {
+        if (active) setSdk(loaded);
+      },
+      () => {
+        if (active) setSdkError("No se pudo cargar la conexión con Meta.");
+      },
+    );
+    return () => {
+      active = false;
+      signupRequest.current?.abort();
+    };
+  }, [signup, sdkAttempt]);
+
   const self = { id: user.id, name: `Asignarme a mí (${user.name})` };
   const assigned =
     current?.botUserId && current.botUserId !== user.id
@@ -51,14 +77,12 @@ export function WhatsappOrderSettings({
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!current?.connectedPhoneNumberId) return;
     setError("");
     setSaved(false);
     setSaving(true);
     try {
-      await save({
-        botUserId: selected.id,
-        verifyToken: verifyToken || undefined,
-      });
+      await save({ botUserId: selected.id });
       setSaved(true);
     } catch (failure) {
       setError(
@@ -67,7 +91,37 @@ export function WhatsappOrderSettings({
           : "No se pudo guardar la configuración.",
       );
     } finally {
-      setVerifyToken("");
+      setSaving(false);
+    }
+  };
+
+  const connect = async () => {
+    if (!signup || !sdk || signupRequest.current) return;
+    const request = new AbortController();
+    signupRequest.current = request;
+    setError("");
+    setSaved(false);
+    setSaving(true);
+    try {
+      const authorization = await startMetaSignup(
+        sdk,
+        signup.configId,
+        request.signal,
+      );
+      if (!authorization || request.signal.aborted) return;
+      await save({
+        botUserId: selected.id,
+        signup: { organizationId, ...authorization },
+      });
+      setSaved(true);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "No se pudo conectar WhatsApp.",
+      );
+    } finally {
+      signupRequest.current = null;
       setSaving(false);
     }
   };
@@ -85,12 +139,43 @@ export function WhatsappOrderSettings({
       )}
       {current && !current.available && (
         <Alert severity="info">
-          El número de WhatsApp del servidor no está disponible para esta
-          organización.
+          La conexión con Meta aún no está configurada en VegyFresh.
         </Alert>
       )}
       {current?.available && (
         <Stack component="form" spacing={2} onSubmit={onSubmit}>
+          {current.connectedPhoneNumberId &&
+            !current.reauthorizationRequired && (
+              <Typography variant="body2">
+                {current.displayPhoneNumber
+                  ? `WhatsApp conectado · ${current.displayPhoneNumber}`
+                  : "WhatsApp conectado"}
+              </Typography>
+            )}
+          {current.reauthorizationRequired && (
+            <Alert severity="warning">
+              Vuelve a conectar WhatsApp para habilitar las respuestas.
+            </Alert>
+          )}
+          {sdkError && (
+            <Alert
+              severity="error"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={() => {
+                    setSdkError("");
+                    setSdkAttempt((attempt) => attempt + 1);
+                  }}
+                >
+                  Reintentar
+                </Button>
+              }
+            >
+              {sdkError}
+            </Alert>
+          )}
           <Autocomplete
             size="small"
             disableClearable
@@ -116,31 +201,35 @@ export function WhatsappOrderSettings({
           {users.isError && (
             <Alert severity="error">{users.error.message}</Alert>
           )}
-          {current.activationRequired && (
-            <TextField
-              label="Token de verificación del webhook"
-              helperText="Usa el mismo token que configuraste para verificar el webhook. Solo se requiere al vincular el número."
-              type="password"
-              autoComplete="off"
-              size="small"
-              required
-              disabled={saving}
-              value={verifyToken}
-              onChange={(event) => setVerifyToken(event.target.value)}
-            />
-          )}
           {error && <Alert severity="error">{error}</Alert>}
           {saved && <Alert severity="success">Configuración guardada.</Alert>}
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={saving}
-            sx={{ alignSelf: "flex-start" }}
-          >
-            {current.activationRequired
-              ? "Vincular WhatsApp"
-              : "Guardar responsable"}
-          </Button>
+          {current.connectedPhoneNumberId && (
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={saving}
+              sx={{ alignSelf: "flex-start" }}
+            >
+              Guardar responsable
+            </Button>
+          )}
+          {signup && (
+            <Button
+              type="button"
+              variant={
+                current.activationRequired || current.reauthorizationRequired
+                  ? "contained"
+                  : "outlined"
+              }
+              disabled={saving || !sdk}
+              sx={{ alignSelf: "flex-start" }}
+              onClick={() => void connect()}
+            >
+              {current.connectedPhoneNumberId
+                ? "Volver a conectar WhatsApp"
+                : "Conectar WhatsApp"}
+            </Button>
+          )}
         </Stack>
       )}
     </Paper>
