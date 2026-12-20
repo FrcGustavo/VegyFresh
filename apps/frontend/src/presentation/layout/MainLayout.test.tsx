@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuth } from "@/auth/useAuth";
 import MainLayout from "./MainLayout";
@@ -30,6 +30,17 @@ describe("MainLayout", () => {
     expect(screen.getByText("Usuarios y Roles")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Productos"));
     expect(navigate).toHaveBeenCalledWith({ to: "/products" });
+  });
+  it("opens mobile navigation and closes it after choosing a destination", () => {
+    render(<MainLayout><div>Orders content</div></MainLayout>);
+    const trigger = screen.getByLabelText("Abrir navegación");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const navigation = screen.getByRole("navigation", { name: "Navegación móvil" });
+    fireEvent.click(within(navigation).getByText("Productos"));
+    expect(navigate).toHaveBeenCalledWith({ to: "/products" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
   it("limits navigation when there is no organization", () => {
     vi.mocked(useAuth).mockReturnValue({ ...vi.mocked(useAuth)(), organization: null });
