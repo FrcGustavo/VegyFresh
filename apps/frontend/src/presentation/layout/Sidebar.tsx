@@ -1,5 +1,7 @@
 import {
   Box,
+  useMediaQuery,
+  useTheme,
   Drawer,
   List,
   ListItem,
@@ -22,6 +24,7 @@ import {
   Warehouse,
   Store,
 } from "@mui/icons-material";
+import { useEffect } from "react";
 import { useNavigate, useLocation } from "@tanstack/react-router";
 import { useAuth } from "@/auth/useAuth";
 import {
@@ -54,7 +57,12 @@ const menuItems = [
   { text: "Configuración", icon: <Settings />, path: "/settings" },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; onClose: () => void }) {
+  const theme = useTheme();
+  const desktop = useMediaQuery(theme.breakpoints.up("md"));
+  useEffect(() => {
+    if (desktop && mobileOpen) onClose();
+  }, [desktop, mobileOpen, onClose]);
   const navigate = useNavigate();
   const location = useLocation();
   const { role, organization } = useAuth();
@@ -71,15 +79,8 @@ export default function Sidebar() {
     return item.canAccess(role);
   });
 
-  return (
-    <Drawer
-      variant="permanent"
-      sx={{
-        width: drawerWidth,
-        flexShrink: 0,
-        ["& .MuiDrawer-paper"]: { width: drawerWidth, boxSizing: "border-box" },
-      }}
-    >
+  const content = (
+    <>
       <Toolbar>
         <Typography
           variant="h6"
@@ -99,7 +100,11 @@ export default function Sidebar() {
               <ListItem key={item.text} disablePadding>
                 <ListItemButton
                   selected={isSelected}
-                  onClick={() => navigate({ to: item.path })}
+                  onClick={() => {
+                    onClose();
+                    void navigate({ to: item.path });
+                  }}
+                  aria-current={isSelected ? "page" : undefined}
                   sx={{
                     "&.Mui-selected": {
                       backgroundColor: "primary.main",
@@ -125,6 +130,33 @@ export default function Sidebar() {
           })}
         </List>
       </Box>
-    </Drawer>
+    </>
+  );
+
+  return (
+    <>
+      <Drawer
+        variant="permanent"
+        sx={{
+          display: { xs: "none", md: "block" },
+          width: drawerWidth,
+          flexShrink: 0,
+          "& .MuiDrawer-paper": { width: drawerWidth, boxSizing: "border-box" },
+        }}
+      >
+        <Box component="nav" aria-label="Navegación principal">{content}</Box>
+      </Drawer>
+      <Drawer
+        variant="temporary"
+        open={mobileOpen && !desktop}
+        onClose={onClose}
+        sx={{
+          display: { xs: "block", md: "none" },
+          "& .MuiDrawer-paper": { width: drawerWidth, maxWidth: "85vw", boxSizing: "border-box" },
+        }}
+      >
+        <Box component="nav" id="mobile-navigation" aria-label="Navegación móvil">{content}</Box>
+      </Drawer>
+    </>
   );
 }
