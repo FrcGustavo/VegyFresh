@@ -3,12 +3,7 @@ ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
 include $(ROOT)/infrastructure/tooling/commands.mk
 PNPM := $(TOOLS_COMPOSE) run --build --rm --no-deps -w /repo/apps/frontend tools pnpm
 COMPOSE_PROJECT_NAME ?= vegyfresh-frontend
-COMPOSE ?= docker compose --project-name "$(COMPOSE_PROJECT_NAME)" --project-directory "$(ROOT)/apps/frontend" -f "$(ROOT)/apps/frontend/docker-compose.yml"
-FRONTEND_PORT ?= 5173
-DEV_API_URL ?= http://host.docker.internal:3000
-DEV_PUBLIC_ORIGIN ?= http://localhost:$(FRONTEND_PORT)
-
-export FRONTEND_PORT DEV_API_URL DEV_PUBLIC_ORIGIN
+COMPOSE ?= env -u FRONTEND_PORT docker compose --project-name "$(COMPOSE_PROJECT_NAME)" --project-directory "$(ROOT)/apps/frontend" --env-file "$(ROOT)/apps/frontend/.env" -f "$(ROOT)/apps/frontend/docker-compose.yml"
 
 .PHONY: help install build lint check-types test check dev run up down logs compose-config
 help:
@@ -46,6 +41,6 @@ check: lint check-types test build
 
 .PHONY: start docker-build
 start:
-	docker run --rm --add-host host.docker.internal:host-gateway --env-file "$(ROOT)/apps/frontend/.env" -p $(FRONTEND_PORT):80 vegyfresh-frontend
+	$(COMPOSE) run --rm --service-ports --no-deps frontend-runtime
 docker-build:
 	docker build -f $(ROOT)/apps/frontend/Dockerfile -t vegyfresh-frontend $(ROOT)
