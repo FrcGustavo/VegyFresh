@@ -41,6 +41,7 @@ export function WhatsappOrderSettings({
   const [sdk, setSdk] = useState<Awaited<ReturnType<typeof loadMetaSdk>>>();
   const [sdkError, setSdkError] = useState("");
   const [sdkAttempt, setSdkAttempt] = useState(0);
+  const [waitingForMeta, setWaitingForMeta] = useState(false);
   const signupRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -102,12 +103,14 @@ export function WhatsappOrderSettings({
     setError("");
     setSaved(false);
     setSaving(true);
+    setWaitingForMeta(true);
     try {
       const authorization = await startMetaSignup(
         sdk,
         signup.configId,
         request.signal,
       );
+      setWaitingForMeta(false);
       if (!authorization || request.signal.aborted) return;
       await save({
         botUserId: selected.id,
@@ -122,6 +125,7 @@ export function WhatsappOrderSettings({
       );
     } finally {
       signupRequest.current = null;
+      setWaitingForMeta(false);
       setSaving(false);
     }
   };
@@ -202,6 +206,18 @@ export function WhatsappOrderSettings({
             <Alert severity="error">{users.error.message}</Alert>
           )}
           {error && <Alert severity="error">{error}</Alert>}
+          {waitingForMeta && (
+            <Alert
+              severity="info"
+              action={
+                <Button color="inherit" size="small" onClick={() => signupRequest.current?.abort()}>
+                  Cancelar
+                </Button>
+              }
+            >
+              Esperando respuesta de Meta. Si la ventana no aparece, revisa si tu navegador bloqueó la ventana emergente.
+            </Alert>
+          )}
           {saved && <Alert severity="success">Configuración guardada.</Alert>}
           {current.connectedPhoneNumberId && (
             <Button
