@@ -5,6 +5,7 @@ type SignupConfig = {
 };
 
 type MetaSdk = {
+  __buffer?: unknown;
   init(options: { appId: string; version: string }): void;
   login(
     callback: (response: { authResponse?: { code?: string } }) => void,
@@ -17,7 +18,7 @@ type MetaSdk = {
   ): void;
 };
 
-const metaWindow = () => window as Window & { FB?: MetaSdk };
+const metaWindow = () => window as Window & { FB?: MetaSdk; fbAsyncInit?: () => void };
 const facebookOrigins = new Set([
   "https://www.facebook.com",
   "https://web.facebook.com",
@@ -25,42 +26,59 @@ const facebookOrigins = new Set([
 ]);
 
 let sdkLoading: Promise<MetaSdk> | undefined;
+let initializedApp: { sdk: MetaSdk; appId: string; version: string } | undefined;
 
 export function loadMetaSdk(config: SignupConfig) {
   sdkLoading ??= new Promise<MetaSdk>((resolve, reject) => {
-    const loaded = metaWindow().FB;
-    if (loaded) {
-      resolve(loaded);
+    const meta = metaWindow();
+    const sdk = meta.FB;
+    if (sdk && !sdk.__buffer && typeof sdk.login === "function") {
+      resolve(sdk);
       return;
     }
 
-    const script = document.createElement("script");
-    script.src = "https://connect.facebook.net/es_LA/sdk.js";
-    script.async = true;
-    const fail = () => {
+    const previousInit = meta.fbAsyncInit;
+    const script = sdk ? undefined : document.createElement("script");
+    const cleanup = () => {
       window.clearTimeout(timeout);
-      script.remove();
+      if (meta.fbAsyncInit === onReady) meta.fbAsyncInit = previousInit;
+    };
+    const fail = () => {
+      cleanup();
+      if (script) {
+        script.remove();
+        if (meta.FB?.__buffer) delete meta.FB;
+      }
       reject(new Error("No se pudo cargar la conexión con Meta."));
     };
-    const timeout = window.setTimeout(fail, 12_000);
-    script.onerror = fail;
-    script.onload = () => {
-      const sdk = metaWindow().FB;
-      if (!sdk) {
-        fail();
-        return;
-      }
-      window.clearTimeout(timeout);
-      resolve(sdk);
+    const onReady = () => {
+      const loaded = meta.FB;
+      if (!loaded || loaded.__buffer || typeof loaded.login !== "function") return;
+      cleanup();
+      resolve(loaded);
+      previousInit?.();
     };
-    document.head.append(script);
+    const timeout = window.setTimeout(fail, 12_000);
+    // The loader publishes a proxy before the full SDK calls fbAsyncInit.
+    meta.fbAsyncInit = onReady;
+    if (script) {
+      script.src = "https://connect.facebook.net/es_LA/sdk.js";
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.onerror = fail;
+      document.head.append(script);
+    }
   }).catch((error: unknown) => {
     sdkLoading = undefined;
     throw error;
   });
 
   return sdkLoading.then((sdk) => {
-    sdk.init({ appId: config.appId, version: config.apiVersion });
+    const { appId, apiVersion: version } = config;
+    if (initializedApp?.sdk !== sdk || initializedApp.appId !== appId || initializedApp.version !== version) {
+      sdk.init({ appId, version });
+      initializedApp = { sdk, appId, version };
+    }
     return sdk;
   });
 }
@@ -89,11 +107,9 @@ export function startMetaSignup(
       cleanup();
       resolve(null);
     };
-    const fail = () => {
+    const fail = (message: string) => {
       cleanup();
-      reject(
-        new Error("Meta no completó la conexión con un número de WhatsApp."),
-      );
+      reject(new Error(message));
     };
     const finish = () => {
       if (!code || !number) return;
@@ -111,7 +127,7 @@ export function startMetaSignup(
       let payload: {
         type?: string;
         event?: string;
-        data?: { waba_id?: unknown; phone_number_id?: unknown };
+        data?: { waba_id?: unknown; phone_number_id?: unknown; error_code?: unknown };
       } | null;
       try {
         payload = JSON.parse(event.data) as typeof payload;
@@ -123,12 +139,18 @@ export function startMetaSignup(
         cancel();
         return;
       }
-      if (
-        payload.event === "ERROR" ||
-        payload.event === "FINISH_ONLY_WABA" ||
-        payload.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
-      ) {
-        fail();
+      if (payload.event === "ERROR") {
+        const errorCode = payload.data?.error_code;
+        const code = typeof errorCode === "string" || typeof errorCode === "number"
+          ? String(errorCode)
+          : "";
+        fail(/^\d{1,12}$/.test(code)
+          ? `Meta informó un error al conectar WhatsApp (código ${code}).`
+          : "Meta informó un error al conectar WhatsApp.");
+        return;
+      }
+      if (payload.event === "FINISH_ONLY_WABA" || payload.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING") {
+        fail("Selecciona un número de WhatsApp en el flujo de Cloud API de Meta.");
         return;
       }
       if (payload.event === "FINISH") {
@@ -137,7 +159,7 @@ export function startMetaSignup(
           typeof waba_id !== "string" ||
           typeof phone_number_id !== "string"
         ) {
-          fail();
+          fail("Meta completó la autorización sin devolver un número de WhatsApp.");
           return;
         }
         number = { businessAccountId: waba_id, phoneNumberId: phone_number_id };
@@ -145,16 +167,18 @@ export function startMetaSignup(
       }
     };
 
-    const timeout = window.setTimeout(fail, 15 * 60_000);
+    const timeout = window.setTimeout(() => {
+      fail("Meta no respondió a tiempo. Cierra la ventana de Meta si sigue abierta y vuelve a intentar.");
+    }, 15 * 60_000);
     window.addEventListener("message", onMessage);
     signal.addEventListener("abort", cancel, { once: true });
 
     try {
       sdk.login(
         (response) => {
-          code = response.authResponse?.code;
+          code = response?.authResponse?.code;
           if (code) finish();
-          else cancel();
+          else fail("Meta cerró la autorización sin devolver un código. Revisa el mensaje en la ventana de Meta y vuelve a intentar.");
         },
         {
           config_id: configId,
@@ -164,7 +188,7 @@ export function startMetaSignup(
         },
       );
     } catch {
-      fail();
+      fail("El SDK de Meta no pudo iniciar la autorización de WhatsApp.");
     }
   });
 }

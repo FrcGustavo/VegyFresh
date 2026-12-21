@@ -49,16 +49,14 @@ real OIDC provider, the API, database and browser.
 
 Copy `.env.example` to `.env` in this directory and configure the session secret
 and identity provider. `make dev` starts the app-owned Docker Compose stack,
-`make down` stops it, and `make check` runs checks. The Compose service reads
-OIDC provider credentials and the session secret from `.env`. Set
-`DEV_API_URL` to override the default API URL `http://host.docker.internal:3000`.
-For Auth0, set `OIDC_ISSUER` to the tenant issuer and leave `OIDC_INTERNAL_URL`
-empty. Set `FRONTEND_PORT` for the host port and
-`DEV_PUBLIC_ORIGIN` for the browser-facing origin if needed. `make docker-build`
-builds the production image, and `make start` runs it with the same `.env`.
-For `make start`, configure `VEGYFRESH_API_URL` and `OIDC_INTERNAL_URL` in
-`.env` with addresses reachable from the container (for local host services,
-use `host.docker.internal`); the public issuer and origin remain browser-facing.
+`make down` stops it, and `make check` runs checks. Compose reads the frontend
+environment from `.env`. Set `FRONTEND_PORT` to the host port and
+`VEGYFRESH_PUBLIC_ORIGIN` to the browser-facing origin. Set `VEGYFRESH_API_URL`
+and `OIDC_INTERNAL_URL` to addresses reachable from the container. Use
+`host.docker.internal` for services running on your machine. For Auth0, set
+`OIDC_ISSUER` to the tenant issuer and leave `OIDC_INTERNAL_URL` empty.
+`make docker-build` builds the production image, and `make start` runs it with
+the same `.env`.
 The `/health` endpoint returns an uncached status response.
 
 ### Frontend layer checks
